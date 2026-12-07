@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>비트 핸드 — 스테이지 내부 스케치</title>
+<!--
+  스케치용 단독 파일: 게임의 전투 화면(방 + 적 + 플레이 박스 + UI)을 게임 로직 없이 그대로 재현한다.
+  - 인터넷·서버 없이 파일을 바로 열어도 된다 (CDN·외부 파일 없음).
+  - G = 영역 가이드(이름표·테두리) 보이기/숨기기, T = 밝은/어두운 테마, Space = 미터 노트 움직임 정지/재생.
+  - 숫자·문구·색은 아래 "샘플 데이터"와 CSS 변수(:root)를 고쳐 바로 시안을 바꿔 볼 수 있다.
+  - 배치 규칙은 게임과 같다 (index.html의 .room / css/style.css / 명세서 7.2):
+      뒷벽 = 가로 18~82%, 세로 12~60% / 천장 = 상황 배너 / 바닥 앞쪽 = 플레이 박스(체력바 + 타이밍 미터 + 카드 10장)
+      카드 5:7, 카드 높이 = 방 높이의 22% / 미터는 가운데 타격 원, 노트가 양쪽에서 모여듦 / 박스 테두리 = 박자 링
+-->
+<style>
+:root{--bg:#15132b;--ink:#ece9ff;--mut:#9a96c8;--card:#221f45;--line:#3a3670;--hot:#ff5c93;--cy:#4fd1ef;--ok:#5fe0a3;--warn:#ff9a5c;--nz:#4a2638;
+  --turn:#1e6bff}
+:root.light{--bg:#eceaf6;--ink:#1d1b3a;--mut:#6a678f;--card:#fff;--line:#c9c5e6;--hot:#d6336c;--cy:#0b8aa8;--ok:#2f9e6b;--warn:#c2410c;--nz:#f6dcdc}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#app{height:100vh;height:100dvh;box-sizing:border-box;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden}
+.mut{color:var(--mut);font-size:13px}
+
+/* ===== 방 ===== */
+.room{position:relative;flex:1 1 auto;min-height:240px;border-radius:10px;overflow:hidden;container-type:size}
+.rm-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rm-svg polygon,.rm-svg rect{stroke:var(--ink);stroke-opacity:.45;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.rm-back{fill:var(--card)}.rm-side{fill:var(--line);fill-opacity:.55}.rm-ceil{fill:var(--line);fill-opacity:.32}.rm-floor{fill:var(--line);fill-opacity:.85}
+
+/* 천장: 상황 배너 / 왼쪽 위: 맵으로 버튼 + 아이템 / 오른쪽 위: 내 덱 */
+#phase{position:absolute;top:2.5%;left:20%;right:20%;z-index:3;padding:4px 10px;border-radius:10px;text-align:center;font-weight:700;font-size:max(13px,3cqh);background:var(--card);border:2px solid var(--hot);color:var(--hot)}
+.btn{font:inherit;padding:3px 10px;border-radius:8px;border:2px solid var(--hot);background:var(--card);color:var(--hot);font-weight:700;font-size:13px;cursor:pointer}
+#tomap{position:absolute;top:2.5%;left:1.5%;z-index:4}
+#itembar{position:absolute;top:calc(2.5% + 34px);left:1.5%;z-index:4;padding:3px 10px;border-radius:8px;background:var(--card);border:2px solid var(--cy);font-size:13px;font-weight:700}
+#deckbtn{position:absolute;top:2.5%;right:1.5%;z-index:4;border-color:var(--cy);color:var(--ink)}
+#deckbtn b{color:var(--cy)}
+
+/* 뒷벽: 적 HUD + 적 + 판정 */
+.rm-wall{position:absolute;left:18%;right:18%;top:12%;bottom:40%;z-index:1}
+.en-hud{width:62%;margin:0 auto;padding-top:6px;text-align:center;font-size:max(13px,3.2cqh)}
+.en-hud .mut{font-size:12px;line-height:1.35}
+.en-stage{position:absolute;left:50%;bottom:-3cqh;transform:translateX(-50%);width:28cqh;height:36cqh;display:flex;align-items:flex-end;justify-content:center;background:radial-gradient(ellipse at 50% 92%,rgba(0,0,0,.18),transparent 45%)}
+.en-who{display:flex;flex-direction:column;align-items:center}
+.en-head{width:11cqh;height:11cqh;border-radius:50%;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));margin-bottom:-6px;position:relative;z-index:1}
+.en-fig{width:13cqh;height:19cqh;border-radius:8px;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));box-sizing:border-box;padding-top:12px;text-align:center;font-weight:800;font-size:max(12px,2.2cqh);line-height:1.2}
+.en-tag{position:absolute;bottom:42%;left:calc(50% + 44px);white-space:nowrap;font-size:11px;color:var(--mut)}
+.rm-info{position:absolute;right:19.5%;top:26%;width:24%;z-index:2;text-align:right}
+#judge{font-size:max(20px,5.5cqh);font-weight:800;line-height:1.2;color:var(--hot)}
+.calc{font-size:13px}.calc b{font-size:16px}
+
+/* 플레이 박스: 체력바 + 미터 + 카드 10장, 테두리 = 박자 링 */
+.rm-play{--beat:0;--cw:min(calc(22cqh * 5 / 7),calc((92cqw - 80px) / 10));position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:calc(var(--cw) * 10 + 54px);z-index:3;padding:8px 10px;background:var(--card);border:3px solid var(--turn);border-radius:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.rm-play.enemy{--turn:#ff8a00}
+.rm-play::before{content:"";position:absolute;inset:calc((1 - var(--beat)) * -16px - 3px);border:3px solid var(--turn);border-radius:calc(12px + (1 - var(--beat)) * 16px);opacity:calc(.2 + var(--beat) * .8);box-shadow:0 0 calc(var(--beat) * 12px) var(--turn);pointer-events:none}
+.pb-hp{position:relative}
+.bar{height:20px;background:var(--line);border-radius:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff0000}
+.pb-hpt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-size:13px;font-weight:800;line-height:1;text-shadow:0 0 3px #000,0 1px 2px #000}
+#meter{display:block;width:100%;height:50px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-sizing:border-box}
+.hand{display:grid;grid-template-columns:repeat(10,var(--cw));gap:6px}
+.sl{position:relative;aspect-ratio:5/7;box-sizing:border-box;overflow:hidden;padding:6px 5px;background:var(--bg);border:2px solid var(--line);border-radius:calc(var(--cw) * .07);display:flex;flex-direction:column;gap:2px;font-size:clamp(10px,calc(var(--cw) * .085),15px);line-height:1.35}
+.sl u{text-decoration:none;font-weight:800;font-size:1.25em;color:var(--cy)}
+.sl b{font-size:1.08em}.sl em{font-style:normal;color:var(--mut)}
+.sl.em{background:transparent;border-style:dashed;opacity:.55}
+.sl.nz{background:var(--nz)}
+.sl.spot{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy)}
+
+/* ===== 영역 가이드 (G) ===== */
+.guide [data-zone]{outline:2px dashed #ffd43b;outline-offset:-2px}
+.guide [data-zone]::after{content:attr(data-zone);position:absolute;left:4px;top:4px;z-index:20;padding:1px 6px;border-radius:4px;background:#ffd43b;color:#201400;font:700 11px/1.4 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+.guide .rm-play::after{top:-22px}
+#help{position:fixed;right:10px;bottom:8px;z-index:30;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="room" id="room" data-zone="방 (화면 전체, container: 방 높이 = 100cqh)">
+    <svg class="rm-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon class="rm-ceil" points="0,0 100,0 82,12 18,12"/>
+      <polygon class="rm-side" points="0,0 18,12 18,60 0,100"/>
+      <polygon class="rm-side" points="100,0 100,100 82,60 82,12"/>
+      <polygon class="rm-floor" points="18,60 82,60 100,100 0,100"/>
+      <rect class="rm-back" x="18" y="12" width="64" height="48"/>
+    </svg>
+    <button id="tomap" class="btn" type="button" data-zone="맵으로">🗺 맵으로</button>
+    <div id="itembar" data-zone="아이템">⏭ 간주 점프 ×1 (Space)</div>
+    <button id="deckbtn" class="btn" type="button" data-zone="내 덱">🃏 내 덱 <b>12</b></button>
+    <div id="phase" data-zone="천장: 상황 배너">플레이어 3/8박</div>
+    <div class="rm-wall" data-zone="뒷벽 (가로 18~82%, 세로 12~60%)">
+      <div class="en-hud" data-zone="적 이름·적 차례 설명" style="position:relative">
+        <div><b id="ename">네온 쥐</b></div>
+        <div class="mut" id="atk">적 차례: 9~12박 · 패 보관 + 헛박 3장</div>
+      </div>
+      <div class="en-stage" data-zone="적">
+        <div class="en-who"><div class="en-head"></div><div class="en-fig">네온 쥐</div></div>
+        <span class="en-tag">전투 중</span>
+      </div>
+    </div>
+    <div class="rm-info" data-zone="판정·피해">
+      <div id="judge">Perfect x12</div>
+      <div class="calc">쌓인 피해 <b>18</b> × 2.0</div>
+    </div>
+    <div class="rm-play" id="playbox" data-zone="플레이 박스 (테두리 = 박자 링)">
+      <div class="pb-hp" data-zone="적 체력바" style="position:relative"><div class="bar"><i id="hpb" style="width:68%"></i></div><span class="pb-hpt" id="hpt">HP 680/1000</span></div>
+      <canvas id="meter" data-zone="타이밍 미터" aria-label="타이밍 미터"></canvas>
+      <div class="hand" id="hand"></div>
+    </div>
+  </div>
+</div>
+<div id="help">G 가이드 · T 테마 · Space 미터 정지/재생 · E 적 턴 색</div>
+
+<script>
+/* ===== 샘플 데이터 (자유롭게 고쳐 시안 확인) ===== */
+const SAMPLE = {
+  bpm: 90,
+  hand: [
+    { n: '대거', t: '3 피해' }, { n: '크레셴도', t: '2 피해, 연속 사용마다 +1(최대 +4)' }, null, { n: '헛박', t: '아무 효과 없음', nz: 1 },
+    { n: '스타카토', t: '2 피해, Perfect면 4', spot: 1 }, { n: '카운트인', t: '다음 공격 피해 +3' }, null, { n: '불협화음', t: '콤보 0', nz: 1 },
+    { n: '대거', t: '3 피해' }, null
+  ],
+  enemyBeats: [8, 9, 10, 11],  // 12박 사이클에서 적 박 (주황 노트)
+  doubleFrom: null             // 예: 24 → 24박부터 반 박 노트(주황)
+};
+
+const $ = id => document.getElementById(id);
+$('hand').innerHTML = SAMPLE.hand.map((c, i) => c
+  ? '<div class="sl' + (c.nz ? ' nz' : '') + (c.spot ? ' spot' : '') + '"><u>' + ((i + 1) % 10) + '</u><b>' + c.n + '</b><em>' + c.t + '</em></div>'
+  : '<div class="sl em"><u>' + ((i + 1) % 10) + '</u></div>').join('');
+
+/* ===== 타이밍 미터 (게임 render.js의 drawMeter와 같은 모양) =====
+   가운데 원 = 타격 지점, 같은 노트가 양쪽 끝에서 가운데로. 내부 1.6배 확대(넘친 부분 잘림) */
+const METER_AHEAD = 2.0, METER_SCALE = 1.6;
+let playing = true, tBase = performance.now(), tPause = 0;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+function drawMeter(now) {
+  const cv = $('meter'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const cx = w / 2, y = h / 2, pxs = (cx - 12) / METER_AHEAD, d = 60 / SAMPLE.bpm;
+  g.translate(cx, y); g.scale(METER_SCALE, METER_SCALE); g.translate(-cx, -y);
+  const cCy = css('--cy'), cWarn = css('--warn'), cHot = css('--hot'), cLine = css('--line'), cMut = css('--mut');
+  g.fillStyle = cLine; g.fillRect(0, y - 1, w, 2);
+  g.globalAlpha = 0.16; g.fillStyle = cCy; g.fillRect(cx - 0.16 * pxs, 4, 0.32 * pxs, h - 8);
+  g.globalAlpha = 0.32; g.fillRect(cx - 0.05 * pxs, 4, 0.1 * pxs, h - 8);
+  g.globalAlpha = 1;
+  // 박 눈금 + 노트 (지금 시각 now초 기준)
+  for (let b = Math.ceil(now / d - 1); b * d - now <= METER_AHEAD; b++) {
+    const dt = b * d - now;
+    if (dt >= 0) {
+      g.fillStyle = cMut; g.globalAlpha = b % 4 === 0 ? 0.5 : 0.22;
+      for (const sx of [-1, 1]) g.fillRect(Math.round(cx + sx * dt * pxs), b % 4 === 0 ? 6 : 12, 1, b % 4 === 0 ? h - 12 : h - 24);
+    }
+    const dbl = SAMPLE.doubleFrom != null && b >= SAMPLE.doubleFrom;
+    const enemy = dbl || SAMPLE.enemyBeats.includes(((b % 12) + 12) % 12);
+    const notes = [[dt, 7]];
+    if (dbl) notes.push([dt + d / 2, 5]);
+    for (const [ndt, r0] of notes) {
+      if (ndt < -0.4 || ndt > METER_AHEAD) continue;
+      const k = ndt >= 0 ? 1 : Math.max(0, 1 + ndt / 0.4);
+      g.globalAlpha = ndt < -0.16 ? Math.max(0, 0.5 + ndt) : 1;
+      g.fillStyle = enemy ? cWarn : cCy; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+      for (const sx of ndt > 0 ? [-1, 1] : [0]) { g.beginPath(); g.arc(cx + sx * ndt * pxs, y, r0 * (ndt >= 0 ? 1 : 0.5 + 0.5 * k), 0, Math.PI * 2); g.fill(); g.stroke(); }
+    }
+  }
+  g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = cHot;
+  g.beginPath(); g.arc(cx, y, 13, 0, Math.PI * 2); g.stroke();
+  // 박자 테두리: 다음 박까지 남은 정도 (0 → 1, 박 순간 1)
+  const frac = now / d - Math.floor(now / d);
+  $('playbox').style.setProperty('--beat', frac.toFixed(3));
+}
+function loop(t) {
+  const now = playing ? (t - tBase) / 1000 : tPause;
+  drawMeter(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+addEventListener('keydown', e => {
+  if (e.code === 'KeyG') document.body.classList.toggle('guide');
+  else if (e.code === 'KeyT') document.documentElement.classList.toggle('light');
+  else if (e.code === 'KeyE') $('playbox').classList.toggle('enemy');
+  else if (e.code === 'Space') {
+    e.preventDefault();
+    if (playing) { tPause = (performance.now() - tBase) / 1000; playing = false; }
+    else { tBase = performance.now() - tPause * 1000; playing = true; }
+  }
+});
+</script>
+</body>
+</html>

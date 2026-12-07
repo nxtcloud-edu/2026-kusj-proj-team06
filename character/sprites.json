@@ -1,0 +1,19 @@
+{
+ "frameWidth": 48,
+ "frameHeight": 52,
+ "framesPerRow": 4,
+ "rows": {
+  "idle": 0,
+  "walk_right": 1,
+  "walk_left": 2
+ },
+ "fps": {
+  "idle": 3,
+  "walk": 8
+ },
+ "characters": {
+  "green": "green.png",
+  "black": "black.png",
+  "blue": "blue.png"
+ }
+}

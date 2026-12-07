@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비트 핸드 — 카드 도트 시안 (마왕 테마)</title>
+<!--
+  카드 레이아웃: 바깥 테두리 / 위 = 이미지 자리 / 아래 = 속성(□ □) + 설명. 비율 5:7 (260×364 도트, 도트 1개 = 화면 1px).
+  카드 내용은 아래 CARDS 배열(이름·설명·속성·그림·색)을 고쳐 바꾼다. 그림은 ICON 함수로 36×23 격자에 그린다.
+-->
+<style>
+html,body{margin:0;min-height:100%;background:#0b0204}
+body{background:radial-gradient(ellipse at 50% 0,#2a0709,#0b0204 70%) fixed;display:flex;justify-content:center}
+main{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;max-width:1000px;padding:32px 20px}
+canvas{width:260px;height:364px;image-rendering:pixelated;image-rendering:crisp-edges;filter:drop-shadow(0 0 14px rgba(255,50,20,.45))}
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+const W=260,H=364,PXF='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+const pf=(g,c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+const rgb=c=>'rgb('+c.map(Math.round)+')';
+const hh=(a,b)=>{const h=Math.sin(a*127.1+b*311.7)*43758.5453;return h-Math.floor(h)};
+// 모서리 깎인 도트 상자 (칠 + 2px 테두리)
+function pbox(g,x,y,w,h,fill,edge,n){
+  if(fill){pf(g,fill,x+n,y+2,w-2*n,n-2);pf(g,fill,x+2,y+n,w-4,h-2*n);pf(g,fill,x+n,y+h-n,w-2*n,n-2)}
+  pf(g,edge,x+n,y,w-2*n,2);pf(g,edge,x+n,y+h-2,w-2*n,2);pf(g,edge,x,y+n,2,h-2*n);pf(g,edge,x+w-2,y+n,2,h-2*n);
+  if(n>2){const m=n-2;pf(g,edge,x+2,y+2,m,m);pf(g,edge,x+w-n,y+2,m,m);pf(g,edge,x+2,y+h-n,m,m);pf(g,edge,x+w-n,y+h-n,m,m)}}
+const meas=(s,fs,b)=>{const c=document.createElement('canvas').getContext('2d');c.font=(b?'700 ':'')+fs+'px '+PXF;return c.measureText(s).width};
+// 글자를 작은 캔버스에 그린 뒤 알파 임계값으로 1비트 도트로 찍는다
+function pxText(g,str,x,y,fs,col,o){o=o||{};
+  const mw=o.w||200,lh=o.lh||fs+3,ml=o.lines||1,t=document.createElement('canvas'),c=t.getContext('2d',{willReadFrequently:true}),f=(o.bold?'700 ':'')+fs+'px '+PXF;
+  c.font=f;const L=[];let cur='';
+  for(const ch of String(str)){if(cur&&c.measureText(cur+ch).width>mw){L.push(cur);cur=ch}else cur+=ch}
+  L.push(cur);if(L.length>ml){L.length=ml;L[ml-1]=L[ml-1].slice(0,-1)+'…'}
+  t.width=mw+4;t.height=lh*L.length+4;c.font=f;c.textBaseline='top';c.fillStyle='#fff';
+  L.forEach((q,i)=>c.fillText(q,o.center?(mw-c.measureText(q).width)/2+1:1,i*lh+1));
+  const d=c.getImageData(0,0,t.width,t.height).data;
+  for(const [ox,oy,k] of o.sh?[[1,1,o.sh],[0,0,col]]:[[0,0,col]]){g.fillStyle=k;
+    for(let j=0;j<t.height;j++)for(let i=0;i<t.width;i++)if(d[(j*t.width+i)*4+3]>80)g.fillRect(x+i+ox,y+j+oy,1,1)}
+  return L.length}
+
+/* ===== 이미지 자리: 36×23 격자, 칸 하나 = 도트 6×6 ===== */
+const CW=6,GX=36,GY=23;
+const L=(P,x0,y0,x1,y1,c,th)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++){const x=Math.round(x0+(x1-x0)*i/n),y=Math.round(y0+(y1-y0)*i/n);for(let a=0;a<th;a++)for(let b=0;b<th;b++)P(x+a,y+b,c)}};
+const D=(P,cx,cy,r,c)=>{for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++)if(x*x+y*y<=r*r+r*.6)P(cx+x,cy+y,c)};
+const ICON={
+  dagger:P=>{L(P,10,18,26,2,'#dfe6f0',3);L(P,12,19,27,4,'#8a96ac',1);L(P,8,14,14,20,'#d9a020',2);L(P,9,19,6,22,'#6a3a1c',2);D(P,5,23,1,'#d9a020');D(P,28,1,1,'#fff')},
+  cres:P=>{['#ffd27a','#ffb23c','#ff8a1c','#ff4a1a','#d01408'].forEach((c,i)=>{const h=4+i*3,x=5+i*6;for(let y=0;y<h;y++)for(let a=0;a<4;a++)P(x+a,21-y,y==h-1?'#fff2c0':c)})},
+  stac:P=>{for(const x of [8,18,28]){D(P,x,17,3,'#ffd27a');L(P,x+3,17,x+3,7,'#ffd27a',1);P(x,4,'#fff');P(x+1,4,'#fff')}},
+  count:P=>{for(let y=3;y<=20;y++){const hw=Math.round(3+(y-3)*.45);for(let x=18-hw;x<=18+hw;x++)P(x,y,(x==18-hw||x==18+hw)?'#ffd27a':'#4a0e14')}
+    L(P,11,21,25,21,'#ffd27a',1);L(P,18,17,25,5,'#fff',1);D(P,25,6,2,'#ff4a1a')},
+  miss:P=>{L(P,12,4,24,18,'#b25cff',3);L(P,24,4,12,18,'#b25cff',3);L(P,13,5,23,17,'#e2c0ff',1)},
+  diss:P=>{L(P,22,1,13,11,'#b25cff',2);L(P,13,11,21,11,'#b25cff',2);L(P,21,11,12,21,'#b25cff',2);L(P,23,2,14,11,'#e2c0ff',1);D(P,28,16,2,'#7a2fc2');D(P,7,6,2,'#7a2fc2')}
+};
+function art(g,x0,y0,kind,glow){
+  const B=[[0,2],[3,1]],dark=[16,4,9],P=(x,y,c)=>{if(x<0||y<0||x>=GX||y>=GY)return;pf(g,c,x0+x*CW,y0+y*CW,CW,CW)};
+  for(let y=0;y<GY;y++)for(let x=0;x<GX;x++){ // 중앙이 밝은 디더 배경
+    const d=Math.hypot((x-17.5)/18,(y-11)/12),v=Math.max(0,1-d)*3,l=Math.floor(v)+((v%1)*4>B[y&1][x&1]?1:0),t=Math.min(1,l/4);
+    P(x,y,rgb(dark.map((a,i)=>a+(glow[i]-a)*t)))}
+  for(let i=0;i<14;i++)P(Math.floor(hh(i,1)*GX),Math.floor(hh(i,2)*GY),i%3?'#ff8a3a':'#ffd27a'); // 불씨
+  ICON[kind](P);
+}
+
+/* ===== 카드 데이터 (a = 속성 2칸, nz = 헛박 계열 보라 테두리) ===== */
+const ATTR={공:'#c4161c',박:'#d9a020',연:'#d9601c',강:'#2f9e6b',저:'#7a2fc2'};
+const CARDS=[
+  {n:'대거',t:'3 피해',a:['공','박'],ic:'dagger',glow:[160,20,20]},
+  {n:'크레셴도',t:'2 피해, 연속 사용마다 +1 (최대 +4)',a:['공','연'],ic:'cres',glow:[190,90,20]},
+  {n:'스타카토',t:'2 피해, Perfect면 4',a:['공','박'],ic:'stac',glow:[170,120,20],edge:'#ffc247'},
+  {n:'카운트인',t:'다음 공격 피해 +3',a:['강','박'],ic:'count',glow:[170,60,20]},
+  {n:'헛박',t:'아무 효과 없음',a:['저'],ic:'miss',glow:[90,30,150],nz:1},
+  {n:'불협화음',t:'콤보 0',a:['저','연'],ic:'diss',glow:[100,30,170],nz:1}
+];
+function card(d){
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;cv.setAttribute('role','img');cv.setAttribute('aria-label',d.n+' 카드: '+d.t);
+  const g=cv.getContext('2d'),E=d.nz?'#b25cff':d.edge||'#ff3322',F=d.nz?'#1b0b26':'#1c080b',LN=d.nz?'#4a2a66':'#6a1a1f',ink=d.nz?'#e2c0ff':'#ffd27a';
+  pbox(g,0,0,W,H,F,E,8);pbox(g,4,4,W-8,H-8,null,LN,6);
+  for(const [x,y] of [[9,9],[W-13,9],[9,H-13],[W-13,H-13]])pf(g,'#ffd27a',x,y,4,4);
+  // 위: 이미지 자리
+  pbox(g,18,18,224,146,'#0a0204',LN,4);art(g,22,22,d.ic,d.glow);
+  // 아래: 속성 + 설명
+  pbox(g,18,176,224,170,'rgba(0,0,0,.35)',LN,4);
+  const lw=Math.ceil(meas('속성:',14,1)),tot=lw+8+22+8+22,x0=Math.round((W-tot)/2);
+  pxText(g,'속성:',x0,187,14,'#f0d8d0',{bold:1,w:lw+4});
+  [0,1].forEach(i=>{const sx=x0+lw+8+i*30,a=d.a[i];
+    if(a){pbox(g,sx,184,22,22,ATTR[a]+'66',ATTR[a],2);pxText(g,a,sx,188,14,'#fff',{bold:1,w:22,center:1})}
+    else for(let k=0;k<22;k+=6){pf(g,'#6a4a48',sx+k,184,3,2);pf(g,'#6a4a48',sx+k,204,3,2);pf(g,'#6a4a48',sx,184+k,2,3);pf(g,'#6a4a48',sx+20,184+k,2,3)}});
+  pf(g,LN,30,214,200,2);
+  pxText(g,d.n,30,222,16,ink,{bold:1,w:200});pf(g,E,30,244,Math.min(200,Math.ceil(meas(d.n,16,1))+4),2); // 이름 밑줄
+  pxText(g,d.t,30,254,13,'#f0d8d0',{w:208,lines:4,lh:18});
+  return cv}
+const m=document.getElementById('m');
+CARDS.forEach(d=>m.appendChild(card(d)));
+</script>
+</body>
+</html>

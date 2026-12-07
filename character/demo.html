@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>sprite demo</title>
+<style>body{margin:0;background:#222;color:#ddd;font:14px sans-serif;text-align:center}canvas{image-rendering:pixelated;background:#8fd0ff;margin-top:12px}</style>
+<canvas id="c" width="480" height="220"></canvas>
+<p>← → 이동 / 1·2·3 캐릭터 전환</p>
+<script>
+const FW=48,FH=52,S=3,names=['green','black','blue'];
+const imgs={};let loaded=0;
+names.forEach(n=>{const i=new Image();i.src=n+'.png';i.onload=()=>{if(++loaded==3)requestAnimationFrame(loop)};imgs[n]=i});
+const ctx=document.getElementById('c').getContext('2d');ctx.imageSmoothingEnabled=false;
+let cur='green',x=170,dir=1,keys={};
+addEventListener('keydown',e=>{keys[e.key]=1;if(e.key>='1'&&e.key<='3')cur=names[e.key-1]});
+addEventListener('keyup',e=>delete keys[e.key]);
+function loop(now){
+  const mx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0);
+  if(mx){dir=mx;x=Math.max(0,Math.min(480-FW*S,x+mx*2))}
+  const row=mx?(dir>0?1:2):0, fps=mx?8:3;
+  const frame=Math.floor(now/1000*fps)%4;
+  ctx.clearRect(0,0,480,220);
+  ctx.drawImage(imgs[cur],frame*FW,row*FH,FW,FH,Math.round(x),50,FW*S,FH*S);
+  requestAnimationFrame(loop);
+}
+</script>

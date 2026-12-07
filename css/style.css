@@ -1,0 +1,492 @@
+:root{--bg:#eceaf6;--ink:#1d1b3a;--mut:#6a678f;--card:#fff;--line:#c9c5e6;--hot:#d6336c;--cy:#0b8aa8;--ok:#2f9e6b;--warn:#c2410c;--nz:#f6dcdc;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15132b;--ink:#ece9ff;--mut:#9a96c8;--card:#221f45;--line:#3a3670;--hot:#ff5c93;--cy:#4fd1ef;--ok:#5fe0a3;--warn:#ff9a5c;--nz:#4a2638}}
+:root[data-theme="dark"]{--bg:#15132b;--ink:#ece9ff;--mut:#9a96c8;--card:#221f45;--line:#3a3670;--hot:#ff5c93;--cy:#4fd1ef;--ok:#5fe0a3;--warn:#ff9a5c;--nz:#4a2638}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#app{max-width:940px;margin:0 auto;padding:12px;position:relative}
+h1{font-size:20px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mut{color:var(--mut);font-size:13px}
+.en{position:relative;margin:10px 0;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.en.struck{animation:enShake .3s ease-out}
+.en.cracked{border-color:var(--hot);box-shadow:0 0 0 2px rgba(214,51,108,.25);animation:enShake .35s ease-out}
+.en.defeating{border-color:var(--warn);box-shadow:0 0 24px rgba(214,51,108,.45)}
+.en-grid{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center}
+.en-stage{position:relative;height:78px;border:1px dashed var(--line);border-radius:8px;background:radial-gradient(circle at 50% 55%,rgba(214,51,108,.12),transparent 70%);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.en-fig{position:relative;width:54px;height:54px;border-radius:12px;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:var(--ink);transition:transform .3s,opacity .3s,filter .3s}
+.en-fig::after{content:"";position:absolute;inset:-4px;border-radius:14px;border:1px solid var(--cy);opacity:.45}
+.en.cracked .en-who{transform:scale(.94) rotate(-3deg);filter:contrast(1.2)}.en.cracked .en-fig,.en.cracked .en-head{border-color:var(--warn)}
+.en.cracked .en-fig::before{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:var(--hot);transform:rotate(-24deg);box-shadow:0 0 8px var(--hot)}
+.en.defeating .en-who{animation:enemyFall 1.35s cubic-bezier(.2,.8,.2,1) forwards}
+.slash-fx{position:absolute;inset:0;pointer-events:none;opacity:0}
+.en.defeating .slash-fx{animation:slashBurst .9s ease-out forwards}
+.slash-fx::before,.slash-fx::after{content:"";position:absolute;left:10%;right:10%;top:50%;height:3px;background:linear-gradient(90deg,transparent,var(--hot),#fff,var(--cy),transparent);box-shadow:0 0 12px var(--hot)}
+.slash-fx::before{transform:rotate(-22deg)}
+.slash-fx::after{transform:rotate(22deg)}
+.en-tag{position:absolute;bottom:3px;font-size:10px;color:var(--mut);letter-spacing:.02em}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--hot);transition:width .25s}
+.track{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:8px 0}
+.track div{height:22px;min-width:0;border:1px solid var(--line);border-radius:5px;text-align:center;font-size:11px;line-height:20px;color:var(--mut)}
+.track div.en2{border-style:dashed}.track div.pr{border-style:dotted;border-color:var(--cy)}.track div.on.pr{background:var(--ok);border-color:var(--ok)}
+.track div.on{background:var(--cy);color:#fff;border-color:var(--cy)}
+.track div.on.en2{background:var(--warn);border-color:var(--warn)}
+/* JSON 채보 타임라인 트랙 */
+.track.chart-mode{display:block;position:relative;height:30px;background:var(--card);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.ct-zone-pl{position:absolute;left:0;top:0;bottom:0;background:rgba(11,138,168,.09)}
+.ct-zone-en{position:absolute;right:0;top:0;bottom:0;background:rgba(214,51,108,.11);border-left:1px dashed var(--warn)}
+.ct-lbl{position:absolute;top:2px;font-size:9px;font-weight:700;opacity:.6;pointer-events:none;padding:0 5px}
+.ct-note{position:absolute;top:50%;width:10px;height:18px;border-radius:4px;transform:translate(-50%,-50%);background:var(--cy);border:1px solid #fff;box-sizing:border-box;transition:opacity .1s,transform .1s}
+.ct-note.acc{width:13px;height:22px;background:var(--hot);border:2px solid #ffd43b;box-shadow:0 0 6px rgba(214,51,108,.65)}
+.ct-note.en-n{background:var(--warn)}
+.ct-note.hit{opacity:.22;transform:translate(-50%,-50%) scale(.75)}
+.ct-cur{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);box-shadow:0 0 6px var(--cy);transform:translateX(-50%);pointer-events:none}
+/* 가로 타이밍 미터 (채보 노트가 오른쪽 → 왼쪽 타격 지점) */
+.meter{display:none;width:100%;height:56px;margin:4px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-sizing:border-box}
+.mid{display:grid;grid-template-columns:140px 1fr;gap:12px;align-items:center;margin:6px 0}
+.ring{position:relative;width:120px;height:120px;margin:auto}
+.ring i,.ring b{position:absolute;inset:30px;border-radius:50%;box-sizing:border-box}
+.ring i{border:3px solid var(--hot)}.ring b{border:2px solid var(--cy);opacity:.85}
+#judge{font-size:30px;font-weight:800;min-height:40px}
+#judge.p{color:var(--hot)}#judge.g{color:var(--ok)}#judge.n{color:var(--cy)}#judge.b{color:#8b5cf6}#judge.x{color:var(--warn)}#judge.m{color:var(--mut);font-size:18px;font-weight:600}
+.calc{font-size:14px}.calc b{font-size:18px}
+.hand{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin:10px 0}
+.sl{position:relative;min-height:128px;padding:6px 5px;background:var(--card);border:2px solid var(--line);border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35}
+.sl u{text-decoration:none;font-weight:800;font-size:15px;color:var(--cy)}
+.sl b{font-size:13px}.sl small{color:var(--mut)}.sl em{font-style:normal;color:var(--mut)}
+.sl.em{background:transparent;border-style:dashed;opacity:.55}
+.sl.nz{background:var(--nz)}
+.sl.spot{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy)}
+#phase{padding:8px 12px;border-radius:10px;font-weight:700;background:var(--card);border:2px solid var(--line);margin:6px 0}
+#phase.intro{border-color:var(--ok);color:var(--ok)}#phase.prep{border-color:var(--cy);color:var(--cy)}#phase.play{border-color:var(--hot);color:var(--hot)}#phase.enemy{border-color:var(--warn);color:var(--warn)}#phase.fin{border-color:var(--hot);color:var(--hot);background:linear-gradient(90deg,var(--card),rgba(214,51,108,.12),var(--card))}
+.dt{min-height:64px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0;font-size:16px}
+.dt b{font-size:19px}.dt small{color:var(--mut);font-size:14px}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:12px;margin:8px 0;max-height:34vh;overflow:auto}
+.ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
+.stem-panel{width:100%;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.stem-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stem-card{border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;font-size:12px}
+.stem-row{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px}
+.stem-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.stem-row input[type="file"]{width:105px;font-size:10px}
+.loop-box{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding:4px 6px;background:var(--bg);border-radius:6px;font-size:11px}
+.loop-box input[type="number"]{width:48px;font-size:11px}
+.lp-box{border:1px solid var(--cy)}
+.lp-stat{flex-basis:100%;font-variant-numeric:tabular-nums}
+.lp-stat.lp-flash{color:var(--hot);font-weight:700}
+.chart-box{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--ok);border-radius:6px;background:rgba(47,158,107,.07)}
+.fin-box{display:flex;flex-direction:column;gap:5px;margin-top:2px;padding:6px;border:1px dashed var(--hot);border-radius:6px;background:rgba(214,51,108,.05)}
+.fin-btn{padding:3px 9px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid var(--hot);background:var(--hot);color:#fff;cursor:pointer}
+.fin-btn.playing{background:var(--warn);border-color:var(--warn)}
+.clr-btn{padding:2px 6px;font-size:10px;border-radius:4px;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer}
+input.nv{width:56px;font-size:13px;padding:2px 4px}
+#instclr,#tomap{padding:4px 12px;font-size:13px;background:var(--card);color:var(--hot);border-color:var(--hot);font-weight:700}
+#ov{position:fixed;inset:0;background:rgba(10,8,30,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+#ov.show{display:flex}
+.box{max-width:520px;box-sizing:border-box;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.box h2{margin:0 0 8px}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:2px solid var(--hot);background:var(--hot);color:#fff;cursor:pointer}
+.rs{display:inline-flex;gap:6px;flex-wrap:wrap;vertical-align:middle}.rs button{padding:4px 10px;font-size:13px;background:var(--card);color:inherit;border-color:var(--line)}.rs button.cur{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy)}
+.ovrs{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.ovrs .rs button{padding:8px 12px;font-size:14px}
+button:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+.rw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.rw button{background:var(--card);color:var(--ink);border-color:var(--line);text-align:left;font-size:13px}
+.pop{position:absolute;right:128px;top:6px;font-size:22px;font-weight:800;color:var(--hot);animation:up .9s forwards;z-index:3}
+#judge{transform-origin:left center}@keyframes pk{0%{transform:scale(1.45)}100%{transform:scale(1)}}@keyframes pk2{0%{transform:scale(1.2)}100%{transform:scale(1)}}@keyframes pk3{0%,60%{transform:translateX(4px)}30%{transform:translateX(-4px)}100%{transform:none}}
+@keyframes up{to{transform:translateY(-24px);opacity:0}}
+@keyframes enShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-.6deg)}40%{transform:translateX(7px) rotate(.6deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+@keyframes enemyFall{0%{transform:scale(1.1) rotate(0deg);opacity:1;filter:brightness(1.8)}25%{transform:scale(1.15) rotate(-8deg);opacity:1}65%{transform:translateY(14px) scale(.86) rotate(14deg);opacity:.55;filter:grayscale(.7)}100%{transform:translateY(34px) scale(.62) rotate(24deg);opacity:0;filter:grayscale(1)}}
+@keyframes slashBurst{0%{opacity:0;transform:scale(.6)}20%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:scale(1.25)}}
+/* ===== 타이틀 (시안 기준, 테마·화면 크기와 무관하게 같은 구도) =====
+   .tstage = title2.png 비율(2752:3800) 무대. --sw = 무대 폭. 제목·버튼의 크기·위치는 모두 --sw와 % 기준 */
+#title{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;color:#fff}
+#title.hide{display:none}
+/* 가로가 넓은 화면의 좌우 여백: 같은 배경을 흐리고 어둡게 깔아 무대와 이어 보이게 */
+#title::before{content:"";position:absolute;inset:-60px;background:#000 url("../title2.png") center/cover no-repeat;filter:blur(28px) brightness(.32) saturate(1.2)}
+#title{--sw:min(100vw,calc(100vh * 0.72424));--sw:min(100vw,calc(100dvh * 0.72424))}
+/* 무대: title2.png를 원본 비율 그대로 (늘리거나 자르지 않음). 화면 높이 또는 폭에 맞춰 축소·확대 */
+.tstage{position:relative;z-index:1;width:var(--sw);aspect-ratio:2752/3800;background:#000 url("../title2.png") center/100% 100% no-repeat;image-rendering:pixelated}
+.tside{display:none}
+/* 가로가 넓은 화면(PC·QHD·울트라와이드): 무대 양옆을 "가장자리 픽셀 늘이기"로 채운다.
+   이미지 맨 끝 2% 열(픽셀 블록 한 줄)만 바깥으로 늘려 무대 경계와 끊김 없이 이어 붙이고,
+   화면 끝으로 갈수록 검게 페이드한다. 번개·밴드 등 그림 본체는 무대 안에서 원본 비율 그대로 보인다. */
+@media (min-aspect-ratio:2752/3800){
+  #title::before{display:none}
+  .tside{display:block;position:absolute;top:50%;height:calc(var(--sw) * 3800 / 2752);width:calc(50vw - var(--sw) / 2 + 2px);
+    transform:translateY(-50%) scaleX(-1);pointer-events:none;image-rendering:pixelated;
+    background:url("../title2.png") no-repeat;background-size:calc((50vw - var(--sw) / 2 + 2px) * 50) 100%}
+  /* 뒤집어(scaleX(-1)) 두었으므로 각 패널의 '안쪽(무대 쪽)'이 이미지 가장자리와 맞닿는다 */
+  .tside.tl{left:0;background-position:left center;
+    -webkit-mask:linear-gradient(to right,#000 0,#000 20%,transparent 100%),linear-gradient(to bottom,#000 55%,rgba(0,0,0,.35) 80%,rgba(0,0,0,.15) 100%);-webkit-mask-composite:source-in;
+    mask:linear-gradient(to right,#000 0,#000 20%,transparent 100%),linear-gradient(to bottom,#000 55%,rgba(0,0,0,.35) 80%,rgba(0,0,0,.15) 100%);mask-composite:intersect}
+  .tside.tr{right:0;background-position:right center;
+    -webkit-mask:linear-gradient(to left,#000 0,#000 20%,transparent 100%),linear-gradient(to bottom,#000 55%,rgba(0,0,0,.35) 80%,rgba(0,0,0,.15) 100%);-webkit-mask-composite:source-in;
+    mask:linear-gradient(to left,#000 0,#000 20%,transparent 100%),linear-gradient(to bottom,#000 55%,rgba(0,0,0,.35) 80%,rgba(0,0,0,.15) 100%);mask-composite:intersect}
+}
+/* 아케이드 CRT 느낌의 얇은 주사선 */
+#title::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 도트 글자: 픽셀 그대로 키우고, 도트마다 둥근 LED 마스크 (격자 = 도트 1개 크기 --dot) */
+.px{display:block;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;-webkit-mask:radial-gradient(circle,#000 58%,rgba(0,0,0,.6) 66%,transparent 74%) 0 0/var(--dot) var(--dot) repeat;mask:radial-gradient(circle,#000 58%,rgba(0,0,0,.6) 66%,transparent 74%) 0 0/var(--dot) var(--dot) repeat}
+.tlogo{position:absolute;left:50%;top:43.5%;transform:translate(-50%,-50%);margin:0;line-height:0;filter:drop-shadow(0 0 calc(var(--sw) * .02) rgba(255,40,40,.55))}
+.tmenu{position:absolute;left:50%;top:53.8%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:calc(var(--sw) * .028)}
+/* 픽셀 버튼: 1도트 두께 테두리, 계단식 모서리(clip-path), 도트 격자 */
+.tbtn{--d:calc(var(--sw) * .0045);position:relative;width:calc(var(--sw) * .22);height:calc(var(--sw) * .072);padding:0;border:0;border-radius:0;background:#f2f2f2;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;
+  clip-path:polygon(var(--d) 0,calc(100% - var(--d)) 0,calc(100% - var(--d)) var(--d),100% var(--d),100% calc(100% - var(--d)),calc(100% - var(--d)) calc(100% - var(--d)),calc(100% - var(--d)) 100%,var(--d) 100%,var(--d) calc(100% - var(--d)),0 calc(100% - var(--d)),0 var(--d),var(--d) var(--d))}
+.tbtn::before{content:"";position:absolute;inset:var(--d);background:#07070c}
+.tbtn::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 55%,rgba(0,0,0,.5) 75%) 0 0/var(--d) var(--d) repeat}
+.tbtn .px{position:relative;z-index:1}
+.tbtn:hover::before,.tbtn:focus-visible::before{background:#b3101f}
+.tbtn:focus-visible{outline:none;animation:tbBlink .5s steps(2) infinite}
+.tbtn:active{transform:translateY(var(--d))}
+.tbtn.off{background:#5a5a62;cursor:not-allowed}
+.tbtn.off:hover::before,.tbtn.off:focus-visible::before{background:#1a1a22}
+@keyframes tbBlink{50%{background:#ff4d5e}}
+/* 시작 컷신: 640×360 캔버스를 16:9 그대로 화면에 맞춰 픽셀 확대 (세로 화면은 위아래 검은 띠) */
+#cut{position:absolute;inset:0;z-index:2;display:none;align-items:center;justify-content:center;background:#000;cursor:pointer}
+#cut.show{display:flex}
+#cutcv{display:block;width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));aspect-ratio:16/9;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
+/* 게임 종료 화면 (창을 스크립트로 닫을 수 없을 때) */
+#tquit{position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--sw) * .04);background:#000;color:#ccc;text-align:center;font-size:calc(var(--sw) * .028);line-height:1.6;
+  --sw:min(100vw,calc(100vh * 0.72424));--sw:min(100vw,calc(100dvh * 0.72424))}
+#tquit.show{display:flex}
+#tquit p{margin:0;padding:0 16px}
+/* ===== 시작 연출 (#title.intro → .landed → 섬광 → .revealed) ===== */
+/* 번개 층: 같은 배경 이미지에서 위쪽 번개 부분만 남김. 최종 위치(translateY 0)가 타이틀 속 번개와 픽셀까지 같다 */
+.tbolt{display:none;position:absolute;inset:0;pointer-events:none;background:url("../title2.png") center/100% 100% no-repeat;image-rendering:pixelated;
+  -webkit-mask:linear-gradient(to bottom,#000 0,#000 29%,transparent 37%);mask:linear-gradient(to bottom,#000 0,#000 29%,transparent 37%)}
+#title.intro::before{opacity:0}
+#title.intro .tstage{background:#000}
+#title.intro .tside,#title.intro .tlogo,#title.intro .tmenu,#title.intro #ttoast{opacity:0;pointer-events:none}
+#title.intro .tbolt{display:block;animation:boltDrop var(--drop,3200ms) cubic-bezier(.22,.61,.36,1) var(--black,700ms) both}
+#title.intro.landed .tbolt{animation:boltFlicker .7s steps(1) both}
+/* 첫 입력 대기 중(자동재생 차단): 번개는 화면 위에 숨겨 두고 "PRESS ANY KEY"만 깜빡임 */
+#title.waiting .tbolt{animation:none;transform:translateY(-100%)}
+#tgate{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;cursor:pointer}
+#tgate.show{display:flex}
+#tgate canvas{animation:gateBlink 1.1s steps(1) infinite}
+@keyframes gateBlink{0%{opacity:1}55%{opacity:0}}
+@keyframes boltDrop{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+@keyframes boltFlicker{0%{filter:brightness(1)}15%{filter:brightness(1.9)}30%{filter:brightness(.6)}45%{filter:brightness(1.7)}60%{filter:brightness(.9)}75%{filter:brightness(1.4)}100%{filter:brightness(1.2)}}
+/* 섬광: 화면 전체 흰색 → 가장 밝을 때 타이틀로 교체 → 사라짐 */
+#tflash{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none}
+#tflash.flash{animation:tFlash .85s ease-out both}
+@keyframes tFlash{0%{opacity:0}8%{opacity:1}24%{opacity:.85}100%{opacity:0}}
+/* 나타날 때 제목이 크게 찍혔다가 계단식으로 제자리에 */
+#title.revealed .tlogo{animation:logoIn .5s steps(5) both}
+@keyframes logoIn{from{transform:translate(-50%,-50%) scale(1.35)}to{transform:translate(-50%,-50%) scale(1)}}
+#ttoast{position:absolute;left:0;right:0;top:68%;text-align:center;min-height:1em;color:#ffb3b3;font-size:calc(var(--sw) * .026);font-weight:700;text-shadow:0 0 6px #000}
+#map{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;background:radial-gradient(ellipse at 50% 35%,var(--card),var(--bg) 70%);box-sizing:border-box;padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+#map.show{display:flex}
+#map h2{margin:0;font-size:22px}
+/* 맵: .mapc는 고정 설계 크기 1100×680을 화면에 맞춰 통째로 축소·확대 (map.js fitMap이 .mapw 크기와 배율을 정함) */
+.mapw{position:relative;flex:none;width:1100px;height:680px;overflow:visible}
+.mapc{position:absolute;left:0;top:0;width:1100px;height:680px;margin:0;transform-origin:0 0}
+.mapc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mapc line{stroke:var(--line);stroke-width:2;vector-effect:non-scaling-stroke}
+.mapc line.on{stroke:var(--cy);stroke-width:3}.mapc line.done{stroke:var(--ok);stroke-width:3}
+.nd{position:absolute;transform:translate(-50%,-50%);width:48px;height:48px;padding:0;box-sizing:border-box;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;cursor:default;user-select:none}
+/* 플레이어 캐릭터: 세 캐릭터 무리(도트 스프라이트, 92×57 캔버스). 발이 칸 위에 서도록 아래쪽을 칸 중심 근처에 맞춤.
+   이동 시 연결선을 따라 일정한 속도로 걸어감 (걷기 모션은 map.js에서 캔버스로 그림) */
+.pc{position:absolute;z-index:3;width:92px;height:57px;transform:translate(-50%,calc(-100% + 12px));transition:left .6s linear,top .6s linear;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
+.pc canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.nd i{font-style:normal;line-height:1}
+.nd.un{border-style:dashed}
+.nd.av{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy)}
+.nd.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.nd.cur{border-color:var(--hot);box-shadow:0 0 0 3px var(--hot)}
+.nd.boss{width:64px;height:64px;border-radius:14px;font-size:28px}
+/* 맵 건물: 칸 뒤에 서고 발치가 칸 중심에 닿는다. 네온이 켜져 있을 때 분홍 빛 번짐 */
+.bld{position:absolute;transform:translate(-50%,calc(-100% + 10px));background-repeat:no-repeat;image-rendering:auto;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5));transition:filter .05s}
+.bld.lit{filter:drop-shadow(0 3px 3px rgba(0,0,0,.5)) drop-shadow(0 0 7px rgba(255,70,160,.55))}
+/* 건물이 있는 칸: 원 대신 건물 발치의 타원 (상태 색은 그대로: 현재 위치 분홍, 갈 수 있음 청록, 클리어 초록) */
+.nd.bldnode{width:64px;height:20px;font-size:0;border-radius:50%;background:rgba(0,0,0,.25)}
+.nd.bldnode i{display:none}
+.nl{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--mut);white-space:nowrap;background:var(--bg);padding:0 4px;border-radius:4px}
+/* 내 덱 버튼: 화면 오른쪽 위 구석에 고정. 맵(8)·보상 창(30) 위, 타이틀(20) 아래에 있어 타이틀에서는 가려진다 */
+#deckbtn{position:fixed;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));z-index:15;padding:6px 12px;font-size:14px;font-weight:700;background:var(--card);color:var(--ink);border-color:var(--cy);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#deckbtn b{color:var(--cy);margin-left:2px}
+#deckov{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,30,.55)}
+#deckov.show{display:flex}
+.deckbox{width:min(560px,100%)}
+table.dk{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.dk th,table.dk td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.dk th{color:var(--mut);font-weight:600}
+table.dk .num{text-align:right;white-space:nowrap}
+table.dk .tot{font-weight:800}
+table.dk small{color:var(--mut)}
+table.dk tr.pen td{color:var(--warn)}
+table.dk tfoot td{font-weight:700;border-bottom:0}
+@media (max-width:1100px){.top{padding-right:120px}}
+@media (max-width:760px){.hand{grid-template-columns:repeat(5,1fr)}.mid{grid-template-columns:1fr}.stem-grid{grid-template-columns:1fr}.en-grid{grid-template-columns:1fr 92px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 탭으로 시작 위치(1박) 정하기 버튼 (스템 패널 루프 확인) */
+.tap-btn{border-color:var(--hot);color:var(--hot);font-weight:700;touch-action:manipulation}
+/* 루프 확인: 마디·박 큰 글씨 표시 (박 점 4개, 첫 박은 분홍, 더블 타임 마디는 주황 테두리) */
+.lp-read{flex-basis:100%;display:flex;align-items:center;gap:12px;margin-top:4px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.lp-read.dbl{border-color:var(--warn)}
+.lp-read.paused{opacity:.85;border-style:dashed}
+.lp-dots{display:inline-flex;gap:6px}
+.lp-dots i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--line)}
+.lp-dots i.on{background:var(--cy)}
+.lp-dots i:first-child.on{background:var(--hot)}
+.lp-dbl{color:var(--warn);font-size:16px}
+
+/* ===== 전투 화면: 방 (스테이지 시안) =====
+   .room 안에 SVG로 천장·양 벽·바닥·뒷벽(viewBox 100×100, 뒷벽 = 가로 18~82%, 세로 20~78%)을 그리고,
+   뒷벽(.rm-wall)에 적 HUD와 적(머리 원 + 몸통)이 서 있다. 바닥 앞쪽에 노트 zone(.rm-note), 방 아래에 카드 zone(.card-zone).
+   텍스처는 미설정 — 테마 색의 단색 면과 모서리 선만 쓴다 */
+.room{position:relative;height:clamp(340px,54vh,500px);margin:10px 0 8px;border-radius:10px;overflow:hidden}
+.rm-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rm-svg polygon,.rm-svg rect{stroke:var(--ink);stroke-opacity:.45;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.rm-back{fill:var(--card)}
+.rm-side{fill:var(--line);fill-opacity:.55}
+.rm-ceil{fill:var(--line);fill-opacity:.32}
+.rm-floor{fill:var(--line);fill-opacity:.85}
+/* 상황 배너: 천장 */
+.room #phase{position:absolute;top:2.5%;left:20%;right:20%;margin:0;padding:4px 10px;text-align:center;font-size:14px;z-index:3}
+/* 뒷벽 */
+.rm-wall{position:absolute;left:18%;right:18%;top:12%;bottom:40%;z-index:1}
+.room .en{position:absolute;inset:0;margin:0;padding:6px 10px;background:transparent;border:0;border-radius:0;overflow:visible}
+.room .en.cracked,.room .en.defeating{box-shadow:none}
+.en-hud{position:relative;z-index:2;width:62%;margin:0 auto;text-align:center;font-size:14px}
+.en-hud .bar{margin:4px 0}
+.en-hud #atk{font-size:12px;line-height:1.35}
+/* 적: 뒷벽 아래쪽 가운데에 서 있고, 발이 바닥(노트 zone 위쪽)까지 내려온다 */
+.room .en-stage{position:absolute;left:50%;bottom:-26px;transform:translateX(-50%);width:150px;height:200px;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 92%,rgba(0,0,0,.18),transparent 45%);display:flex;align-items:flex-end;justify-content:center;overflow:visible}
+.en-who{display:flex;flex-direction:column;align-items:center;transition:transform .3s,filter .3s}
+.en-head{width:62px;height:62px;border-radius:50%;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));margin-bottom:-6px;position:relative;z-index:1}
+.room .en-fig{width:72px;height:104px;border-radius:8px;font-size:12px;line-height:1.2;text-align:center;padding:12px 4px 0;box-sizing:border-box;align-items:flex-start;word-break:keep-all}
+.room .en-tag{bottom:42%;left:calc(50% + 44px);right:auto;white-space:nowrap;font-size:11px}
+.room .slash-fx{inset:-20px}
+.room .pop{right:4%;top:14%}
+/* 박자 링(뒷벽 왼쪽)과 판정·계산(뒷벽 오른쪽) */
+.rm-ring{position:absolute;left:20%;top:44%;transform:translateY(-50%);z-index:2;margin:0}
+.rm-ring i,.rm-ring b{inset:25%} /* 링 크기가 바뀌어도 원래 비율(120px 중 30px) 유지 */
+.rm-info{position:absolute;right:19.5%;top:26%;width:24%;z-index:2;text-align:right}
+.room #judge{font-size:24px;min-height:34px;transform-origin:right center;line-height:1.2}
+.room #judge.m{font-size:15px}
+.room .calc{font-size:13px}.room .calc b{font-size:16px}
+/* 노트 zone: 바닥 앞쪽에 가로로 길게 (박자 트랙 + 타이밍 미터) */
+.rm-note{position:absolute;left:5%;right:5%;bottom:3%;z-index:3;padding:5px 8px;background:var(--card);border:2px solid var(--line);border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.rm-note .track{margin:0}
+.rm-note .track div{height:18px;line-height:16px}
+.rm-note .meter{margin:5px 0 0;height:50px}
+/* 카드 zone */
+.card-zone{padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+.card-zone .hand{margin:0}
+.hud2{font-size:13px;margin:2px 0}
+@media (max-width:640px){
+  .room{height:clamp(320px,62vh,460px)}
+  .rm-info{width:30%;right:18.5%}
+  .room #judge{font-size:18px}
+  .en-hud{width:80%;font-size:12px}
+}
+
+/* ===== 플레이어용 전체 화면 =====
+   #app이 모니터를 꽉 채운다 (스크롤 없음): 머리글 → 방(남는 높이 전부) → 카드 zone → 플레이어 정보 줄.
+   적의 크기는 방 높이에 맞춰 커진다 (container query 단위 cqh). 개발자 도구는 오른쪽 사이드 패널(#devpanel)에 수납 */
+#app{max-width:none;height:100vh;height:100dvh;box-sizing:border-box;padding:8px 12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.top{flex:none;align-items:center;padding-right:150px} /* 오른쪽 위 "내 덱" 버튼 자리 */
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.top-r #tomap{padding:3px 10px}
+#app > .room{flex:1 1 auto;height:auto;min-height:240px;margin:0;container-type:size}
+.card-zone{flex:none}
+.pinfo{flex:none;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;align-items:start;max-height:74px;overflow:hidden;font-size:12px}
+.pinfo .hud2{margin:0}
+.pinfo .dt{margin:0;min-height:0;max-height:74px;overflow:auto;padding:6px 10px;font-size:13px}
+.pinfo .dt b{font-size:15px}.pinfo .dt small{font-size:12px}
+/* 적·HUD 크기를 방 높이에 맞춤 */
+@container (min-height:0px){
+  .room .en-stage{width:28cqh;height:36cqh;bottom:-3cqh}
+  .en-head{width:11cqh;height:11cqh}
+  .room .en-fig{width:13cqh;height:19cqh;font-size:max(12px,2.2cqh)}
+  .room #judge{font-size:max(20px,5.5cqh);min-height:7cqh}
+  .en-hud{font-size:max(13px,3.2cqh)}
+  .room #phase{font-size:max(13px,3cqh)}
+  .rm-ring{width:28cqh;height:28cqh}
+}
+/* 개발자 도구 사이드 패널: 오른쪽 가장자리에 숨김, 🛠 탭(또는 ` 키)으로 열고 닫기 */
+#devpanel{position:fixed;top:0;right:0;bottom:0;width:min(520px,92vw);z-index:7;transform:translateX(100%);transition:transform .25s ease;background:var(--bg);border-left:2px solid var(--line);box-shadow:-6px 0 18px rgba(0,0,0,.25)}
+#devpanel.open{transform:none}
+#devpanel .devin{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:52px 12px 12px;box-sizing:border-box} /* 위 52px = 내 덱 버튼 자리 */
+#devpanel .devhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+#devpanel .stem-grid{grid-template-columns:1fr}
+#devbtn{position:absolute;left:-40px;top:50%;transform:translateY(-50%);width:40px;height:56px;padding:0;border-radius:8px 0 0 8px;border:2px solid var(--line);border-right:0;background:var(--card);color:var(--ink);font-size:20px;box-shadow:-3px 0 8px rgba(0,0,0,.2)}
+#devpanel.open #devbtn{border-color:var(--cy)}
+@media (max-width:640px){
+  .top{padding-right:120px}
+  .top-r .mut{display:none}
+  .pinfo{grid-template-columns:1fr;max-height:60px;overflow:auto}
+}
+
+/* ===== 플레이 박스 (적 체력바 + 채보 미터 + 카드를 한 테두리로, 방 바닥 앞쪽) =====
+   테두리가 박자 링 역할: 박스 테두리(분홍) = 타격 지점, 바깥의 청록 테두리(::before)가 박이 다가올수록 안으로 좁혀 들어와
+   박 순간에 박스 테두리와 겹친다. --beat(0~1)는 main.js의 ringTo가 매 프레임 넣는다 */
+.rm-play{--beat:0;position:absolute;left:4%;right:4%;bottom:18px;z-index:3;padding:8px 10px;background:var(--card);border:3px solid var(--hot);border-radius:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.rm-play::before{content:"";position:absolute;inset:calc((1 - var(--beat)) * -16px - 3px);border:3px solid var(--cy);border-radius:calc(12px + (1 - var(--beat)) * 16px);opacity:calc(.2 + var(--beat) * .8);box-shadow:0 0 calc(var(--beat) * 12px) var(--cy);pointer-events:none}
+.pb-hp{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.pb-hp .bar{flex:1;margin:0;height:14px}
+.pb-hpt{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-play .meter{margin:0;height:50px}
+.rm-play .hand{margin:0}
+.room #tomap{position:absolute;top:2.5%;left:1.5%;z-index:4;padding:3px 10px;font-size:13px}
+/* 적 체력바: 완전한 붉은색 */
+.pb-hp .bar i{background:#ff0000}
+/* 박자 테두리(박자 링) 색: 내 턴 파랑, 적 턴 주황, 준비 페이즈 회색 (data-turn, main.js의 ringTurn) */
+.rm-play{--turn:#1e6bff}
+.rm-play[data-turn="enemy"]{--turn:#ff8a00}
+.rm-play[data-turn="intro"]{--turn:#8a8a9a}
+.rm-play{border-color:var(--turn)}
+.rm-play::before{border-color:var(--turn);box-shadow:0 0 calc(var(--beat) * 12px) var(--turn)}
+/* ===== 카드 비율 (트럼프 카드 5:7) =====
+   카드 폭 --cw = 방 높이의 22%를 높이로 했을 때의 폭(22cqh × 5/7)과, 방 폭 92%에 10장이 들어가는 폭 중 작은 값.
+   플레이 박스는 가로로 늘어나지 않고 카드 10장 폭에 맞춰 가운데에 놓인다 (체력바·미터도 같은 폭) */
+.rm-play{--cw:min(calc(22cqh * 5 / 7),calc((92cqw - 80px) / 10));left:50%;right:auto;transform:translateX(-50%);width:calc(var(--cw) * 10 + 54px)}
+.rm-play .hand{grid-template-columns:repeat(10,var(--cw));gap:6px}
+.rm-play .sl{min-height:0;aspect-ratio:5/7;box-sizing:border-box;overflow:hidden;font-size:clamp(10px,calc(var(--cw) * .085),15px);border-radius:calc(var(--cw) * .07)}
+.rm-play .sl u{font-size:1.25em}
+.rm-play .sl b{font-size:1.08em}
+.rm-play .meter{min-width:0;max-width:100%}
+/* 적 체력: 숫자를 게이지 위 가운데에 겹쳐 표시 */
+.pb-hp{position:relative;display:block}
+.pb-hp .bar{height:20px;margin:0;border-radius:10px}
+.pb-hpt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;color:#fff;font-size:13px;font-weight:800;line-height:1;text-shadow:0 0 3px #000,0 1px 2px #000;pointer-events:none}
+/* ===== Free Roam 카메라 (글자 없음) =====
+   .mapw = 화면 전체 창, .mapc = 맵(설계 크기)을 확대·이동해 캐릭터를 가까이서 보여 준다 (map.js의 camTo).
+   이동할 때 캐릭터 걷기와 같은 0.6초로 따라간다. 확대하므로 도트 건물은 픽셀 그대로 */
+#map{padding:0;gap:0}
+#map .mapw{position:absolute;inset:0;width:auto !important;height:auto !important;overflow:hidden}
+#map .mapc{transition:transform .6s linear;will-change:transform}
+#map .mapc.nocam{transition:none}
+#map .bld{image-rendering:pixelated}
+#map .nl{display:none}
+@media (prefers-reduced-motion:reduce){#map .mapc{transition:none}}
+/* ===== 상점 화면 (상점 시안) =====
+   무대 .sh-stage = 16:10, 화면에 맞춰 최대 크기. 위치는 무대 기준 %:
+   판매 상자 왼쪽(4~62%), 상인(머리 원 + 몸통) 70~84%, 화살표 [진행하기] 오른쪽 아래(78~98%, 상인 몸통 아래쪽과 겹침) */
+#shop{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,var(--card),var(--bg) 75%)}
+#shop.show{display:flex}
+.sh-stage{position:relative;width:min(96vw,calc(96vh * 1.6));width:min(96vw,calc(96dvh * 1.6));aspect-ratio:16/10;container-type:size}
+.sh-items{position:absolute;left:4%;top:10%;width:58%;height:80%;box-sizing:border-box;padding:3cqh;border:3px solid var(--ink);border-radius:10px;background:var(--card);box-shadow:0 4px 18px rgba(0,0,0,.2)}
+.sh-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:3cqh;height:100%;justify-items:center;align-items:center}
+.sh-item{height:100%;aspect-ratio:5/7;width:auto;max-width:100%;box-sizing:border-box;padding:2cqh 1.2cqh;border-radius:1.4cqh;border:3px solid var(--line);background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1cqh;text-align:center;cursor:pointer;font-size:max(11px,2.2cqh);line-height:1.3;transition:transform .12s,border-color .12s,box-shadow .12s}
+.sh-item b{font-size:1.35em}
+.sh-item em{font-style:normal;color:var(--mut)}
+.sh-price{font-weight:800;color:var(--warn)}
+.sh-item.sel,.sh-item:hover{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy);transform:translateY(-1.2cqh)}
+.sh-item:focus-visible{outline:none}
+/* 상인: 머리 원 + 몸통 */
+.sh-merchant{position:absolute;left:69%;top:18%;width:15%;height:62%}
+.sh-head{position:absolute;left:50%;top:0;transform:translateX(-50%);width:26cqh;height:26cqh;border-radius:50%;border:3px solid var(--ink);background:linear-gradient(145deg,var(--card),var(--line));z-index:1}
+.sh-body{position:absolute;left:12%;right:12%;top:23cqh;bottom:0;border:3px solid var(--ink);border-radius:8px;background:linear-gradient(160deg,var(--card),var(--line))}
+/* 진행하기: 오른쪽을 가리키는 화살표 */
+.sh-go{position:absolute;left:78%;top:63%;width:20%;height:20%;padding:0 18% 0 4%;border:0;border-radius:0;background:var(--ok);color:#fff;font-weight:800;font-size:max(13px,3.2cqh);display:flex;align-items:center;justify-content:center;z-index:2;
+  clip-path:polygon(0 30%,58% 30%,58% 0,100% 50%,58% 100%,58% 70%,0 70%);transition:filter .12s,transform .12s;filter:drop-shadow(0 0 0 transparent)}
+.sh-go span{white-space:nowrap}
+.sh-go.sel,.sh-go:hover{filter:brightness(1.2);transform:translateX(1cqh)}
+.sh-go:focus-visible{outline:none}
+#shtoast{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);padding:8px 16px;border-radius:8px;background:var(--card);border:2px solid var(--warn);color:var(--warn);font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
+#shtoast.show{opacity:1}
+/* ===== Free Roam 맵 배경 (js/game/mapArt.js, 레퍼런스 "역ㄷ자 능선" 이식) =====
+   .mart-ground = 정적 지형 canvas(맨 뒤), .mart-livewrap = 구름·안개·불씨·반딧불 SVG(건물·칸 앞, 캐릭터 뒤), .mart-fgwrap = 앞쪽 소나무 SVG(맨 앞).
+   모두 세계 크기(2600×1700) 그대로 겹친다. 캐릭터·카메라는 JS가 매 프레임 옮기므로 CSS 전환 효과는 끈다 */
+#map{background:#0d0a14}
+#map .mapw::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6) 125%)}
+#map .mapc{transition:none}
+#map .pc{transition:none}
+.mapc .mart-ground{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mapc .mart-livewrap,.mapc .mart-fgwrap{position:absolute;inset:0;pointer-events:none}
+.mapc .mart-livewrap{z-index:4} /* 구름·안개·불씨·반딧불은 캐릭터(z 3)보다 앞 */
+.mapc .mart-fgwrap{z-index:5}
+.mart-livewrap svg,.mart-fgwrap svg{display:block;width:100%;height:100%;overflow:visible}
+.mart-livewrap .em{animation:mfRise 3.5s linear infinite}
+.mart-livewrap .ff{animation:mfSway 4s ease-in-out infinite alternate}
+.mart-livewrap .fog{animation:mfDrift 18s ease-in-out infinite alternate}
+@keyframes mfRise{from{transform:translateY(0);opacity:1}to{transform:translateY(-120px);opacity:0}}
+@keyframes mfSway{from{transform:translate(0,0);opacity:.3}to{transform:translate(14px,-10px);opacity:1}}
+@keyframes mfDrift{from{transform:translateX(-50px)}to{transform:translateX(50px)}}
+@media (prefers-reduced-motion:reduce){.mart-livewrap .em,.mart-livewrap .ff,.mart-livewrap .fog{animation:none}}
+/* 건물 없는 칸(시작점): 돌 원판 */
+#map .nd:not(.bldnode){background:radial-gradient(circle at 40% 35%,#8d8496,#3d3446 70%);border-color:#1c1424;color:#ffe9a8;box-shadow:0 4px 0 #1c1424,0 6px 10px rgba(0,0,0,.5)}
+#map .nd.bldnode{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.25)}/* 칸 상태 강조는 배경 그림 위에서도 그대로 (현재 위치 분홍, 갈 수 있는 칸 청록, 클리어 초록) */
+#map .nd.av{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy),0 0 14px var(--cy)}
+#map .nd.cur{border-color:var(--hot);box-shadow:0 0 0 3px var(--hot),0 0 14px var(--hot)}
+#map .nd.done:not(.bldnode){background:radial-gradient(circle at 40% 35%,#7fe0ae,#2f9e6b 70%);border-color:#1d5e40}
+/* 바닥의 칸 원(동그라미)은 그리지 않는다: 칸은 건물(과 길)로만 보인다 (칸 요소는 화면 읽기용으로 남김) */
+#map .nd{opacity:0;pointer-events:none}
+/* 좌우 반전 건물 (BUILDINGS의 flip: 마왕성) */
+.bld.flip{transform:translate(-50%,calc(-100% + 10px)) scaleX(-1)}
+/* 아이리스 전환 (js/ui/iris.js): 투명한 원 + 바깥을 덮는 큰 검은 그림자. 원 크기를 JS가 매 프레임 바꾼다 */
+#iris{position:fixed;left:50%;top:50%;width:0;height:0;z-index:26;display:none;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 300vmax #000;pointer-events:none}
+#iris.show{display:block}
+/* 전투 화면 아이템 표시 (방 왼쪽 위, 맵으로 버튼 아래): 간주 점프 보유 수 / 사용 중 */
+.room .rm-items{position:absolute;top:calc(2.5% + 34px);left:1.5%;z-index:4;padding:3px 10px;border-radius:8px;background:var(--card);border:2px solid var(--cy);font-size:13px;font-weight:700}
+.room .rm-items.on{border-color:var(--hot);color:var(--hot);animation:tbBlink .6s steps(2) infinite}
+/* 상점: 아이템(카드가 아닌 소모품) 칸 */
+.sh-item.sh-thing{border-color:var(--cy)}
+.sh-item .sh-ico{font-size:2em;line-height:1}
+.sh-item small{color:var(--mut);font-size:.85em}
+.sh-item.sold{opacity:.55}
+.sh-item{overflow:hidden}
+/* ===== 플레이어 하단 도트 UI (모든 스테이지 공통, js/stage/pxui.js — 마왕성 스케치의 #pxui) =====
+   플레이 박스 안의 DOM(체력바·미터·카드)은 자리만 잡고 숨기며, #pxui 캔버스가 한 장으로 그린다 */
+#pxui{display:none}
+body.pxui-on .rm-play{background:transparent!important;border-color:transparent!important;box-shadow:none!important;bottom:calc(18px + 4cqh)}
+body.pxui-on .rm-play::before{display:none!important}
+body.pxui-on .rm-play>*{visibility:hidden}
+body.pxui-on .rm-play>#pxui{display:block;visibility:visible;position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
+
+/* ===== 스테이지별 전투 방 꾸미기 (js/stage/room.js, tools/stage_sketch_*.html) ===== */
+.en-crown{display:none}
+.room.themed .rm-svg{display:none}
+.room .rm-cv{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}
+.room.themed .rm-play{color:var(--ink)}
+.room.themed #itembar{color:#ece9ff}
+/* 재즈바 */
+.room.th-jazz{color:#ece9ff;background:#0b0912}
+.room.th-jazz .mut{color:#b9b5e6}
+.room.th-jazz .en-hud{padding-top:max(6px,7.5cqh)}
+/* 랩배틀 */
+.room.th-rap{color:#e4f3ec;background:#070d0c}
+.room.th-rap .mut{color:#b9b5e6}
+.room.th-rap .en-hud{padding-top:max(6px,7.5cqh)}
+/* 락 페스티벌 */
+.room.th-rock{color:#ece9ff;background:#07080b}
+.room.th-rock .rm-fx{mix-blend-mode:screen}
+.room.th-rock .en-hud{padding-top:max(6px,9cqh);text-shadow:0 1px 3px #000,0 0 6px #000}
+.room.th-rock .mut{color:#c3c6d6}
+/* 마왕성 (붉은 악마 락 콘서트): 방 안의 색 변수도 붉은 팔레트로 */
+.room.th-demon{--bg:#0e0305;--ink:#ffeee6;--mut:#c49a92;--card:#220a0d;--line:#6a1a1f;--hot:#ff3322;--cy:#ffc247;--ok:#5fe0a3;--warn:#b25cff;--nz:#2c1038;color:#ece9ff;background:#07080b}
+.room.th-demon .rm-play{--turn:#ff2a2a}
+.room.th-demon .rm-play[data-turn="enemy"]{--turn:#b25cff}
+.room.th-demon .rm-play[data-turn="intro"]{--turn:#8a6a6a}
+.room.th-demon .rm-fx,.room.th-demon .rm-em{mix-blend-mode:screen}
+.room.th-demon .rm-emf{z-index:2;opacity:.6}
+.room.th-demon .en-hud{padding-top:max(6px,9cqh);text-shadow:0 1px 3px #000,0 0 6px #000}
+.room.th-demon .mut{color:#c3c6d6}
+.room.th-demon #phase{font-family:"Nanum Myeongjo","Noto Serif KR","Batang",serif;letter-spacing:.08em;background:linear-gradient(var(--card),var(--bg));color:var(--cy);border-color:var(--hot);box-shadow:0 0 14px rgba(255,50,30,.55),inset 0 0 10px rgba(0,0,0,.6);text-shadow:0 0 8px #f22}
+.room.th-demon #tomap,.room.th-demon #itembar{background:linear-gradient(var(--card),var(--bg));box-shadow:0 0 8px rgba(255,50,30,.4)}
+.room.th-demon #judge{font-family:"Nanum Myeongjo","Noto Serif KR","Batang",serif;color:var(--cy);text-shadow:0 0 10px #ff4a1a,0 0 22px #f20;animation:dkFlick 1.6s infinite}
+@keyframes dkFlick{50%{text-shadow:0 0 6px #ff4a1a,0 0 12px #f20}}
+.room.th-demon .calc b{color:var(--cy)}
+.room.th-demon #ename{color:#ffd27a;font-family:"Nanum Myeongjo","Noto Serif KR","Batang",serif;text-shadow:0 0 8px #f22}
+.room.th-demon .en-stage{background:radial-gradient(ellipse at 50% 92%,rgba(255,60,20,.5),transparent 55%)}
+.room.th-demon .en-stage::before{content:"";position:absolute;left:50%;bottom:1cqh;width:34cqh;height:9cqh;transform:translateX(-50%);border:2px solid rgba(255,70,40,.85);border-radius:50%;box-shadow:0 0 14px #f31,inset 0 0 14px #f31;animation:dkRing 2s ease-in-out infinite}
+@keyframes dkRing{50%{opacity:.45}}
+.room.th-demon .en-who{filter:drop-shadow(0 0 12px rgba(255,50,20,.8))}
+.room.th-demon .en:not(.defeating) .en-who{animation:dkFloat 3s ease-in-out infinite}
+@keyframes dkFloat{50%{transform:translateY(-1.6cqh)}}
+.room.th-demon .en-crown{display:block;width:8cqh;height:4cqh;margin-bottom:-3px;position:relative;z-index:2;background:linear-gradient(#ffe27a,#b8801a);clip-path:polygon(0 100%,0 15%,25% 55%,50% 0,75% 55%,100% 15%,100% 100%)}
+.room.th-demon .en-head{border-color:#ff3322;background:radial-gradient(circle at 32% 48%,#ffe46a 0 6%,transparent 7%),radial-gradient(circle at 68% 48%,#ffe46a 0 6%,transparent 7%),radial-gradient(circle at 50% 80%,#ff3322 0 10%,transparent 11%),linear-gradient(145deg,#4a0a10,#12030a)}
+.room.th-demon .en-head::before,.room.th-demon .en-head::after{content:"";position:absolute;top:-34%;width:34%;height:62%;z-index:-1;background:linear-gradient(#f3e2b0,#7a1c1c);clip-path:polygon(0 100%,35% 0,100% 100%)}
+.room.th-demon .en-head::before{left:-10%;transform:rotate(-22deg)}
+.room.th-demon .en-head::after{right:-10%;transform:rotate(22deg)}
+.room.th-demon .en-fig{border-color:#ff3322;border-radius:0;color:#ffd27a;background:linear-gradient(180deg,#4a0a10,#12030a);clip-path:polygon(10% 0,90% 0,100% 100%,0 100%)}
+@media (prefers-reduced-motion:reduce){.room.th-demon .en-who,.room.th-demon #judge,.room.th-demon .en-stage::before{animation:none}}
+.tap-btn.ps-btn{border-color:var(--ok);color:var(--ok)}
+/* 적 그림 (라운드 데이터 sprite, 예: 1-2 플레처, 2-1 래퍼): 머리·몸통 모양 대신 그림을 세운다. 흔들림·균열·쓰러짐 연출은 그대로 (.en-who) */
+.en-spr{display:block;height:38cqh;width:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.55))}
+.en-spr[hidden]{display:none}
+.en.sprite .en-head,.en.sprite .en-fig,.en.sprite .en-crown,.room.th-demon .en.sprite .en-crown{display:none}
+.room .en.sprite .en-tag{left:calc(50% + 14cqh)}

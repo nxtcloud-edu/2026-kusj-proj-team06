@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>비트 핸드 — 스테이지 내부 스케치 (랩배틀)</title>
+<!--
+  [랩배틀 도트 아트 버전 — 8 Mile 톤] 방 배경을 SVG 대신 도트 캔버스(drawRoom)로 그린다. 간판 문구는 SIGN_TEXT, 색은 wallBand()/shade 안의 RGB를 고치면 된다.
+  스케치용 단독 파일: 게임의 전투 화면(방 + 적 + 플레이 박스 + UI)을 게임 로직 없이 그대로 재현한다.
+  - 인터넷·서버 없이 파일을 바로 열어도 된다 (CDN·외부 파일 없음).
+  - G = 영역 가이드(이름표·테두리) 보이기/숨기기, T = 밝은/어두운 테마, Space = 미터 노트 움직임 정지/재생.
+  - 숫자·문구·색은 아래 "샘플 데이터"와 CSS 변수(:root)를 고쳐 바로 시안을 바꿔 볼 수 있다.
+  - 배치 규칙은 게임과 같다 (index.html의 .room / css/style.css / 명세서 7.2):
+      뒷벽 = 가로 18~82%, 세로 12~60% / 천장 = 상황 배너 / 바닥 앞쪽 = 플레이 박스(체력바 + 타이밍 미터 + 카드 10장)
+      카드 5:7, 카드 높이 = 방 높이의 22% / 미터는 가운데 타격 원, 노트가 양쪽에서 모여듦 / 박스 테두리 = 박자 링
+-->
+<style>
+:root{--bg:#15132b;--ink:#ece9ff;--mut:#9a96c8;--card:#221f45;--line:#3a3670;--hot:#ff5c93;--cy:#4fd1ef;--ok:#5fe0a3;--warn:#ff9a5c;--nz:#4a2638;
+  --turn:#1e6bff}
+:root.light{--bg:#eceaf6;--ink:#1d1b3a;--mut:#6a678f;--card:#fff;--line:#c9c5e6;--hot:#d6336c;--cy:#0b8aa8;--ok:#2f9e6b;--warn:#c2410c;--nz:#f6dcdc}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#app{height:100vh;height:100dvh;box-sizing:border-box;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden}
+.mut{color:var(--mut);font-size:13px}
+
+/* ===== 방 ===== */
+.room{position:relative;flex:1 1 auto;min-height:240px;border-radius:10px;overflow:hidden;container-type:size}
+.rm-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.rm-svg{image-rendering:pixelated;image-rendering:crisp-edges}
+/* 방 그림은 아래 JS(drawRoom=정적 배경, drawCrowd=움직이는 관중)가 도트로 그린다. 무대는 테마와 상관없이 늘 어둡다 */
+.room{color:#e4f3ec;background:#070d0c}
+.room .mut{color:#b9b5e6}
+#itembar{color:#ece9ff}
+.rm-play{color:var(--ink)}
+
+/* 천장: 상황 배너 / 왼쪽 위: 맵으로 버튼 + 아이템 / 오른쪽 위: 내 덱 */
+#phase{position:absolute;top:2.5%;left:20%;right:20%;z-index:3;padding:4px 10px;border-radius:10px;text-align:center;font-weight:700;font-size:max(13px,3cqh);background:var(--card);border:2px solid var(--hot);color:var(--hot)}
+.btn{font:inherit;padding:3px 10px;border-radius:8px;border:2px solid var(--hot);background:var(--card);color:var(--hot);font-weight:700;font-size:13px;cursor:pointer}
+#tomap{position:absolute;top:2.5%;left:1.5%;z-index:4}
+#itembar{position:absolute;top:calc(2.5% + 34px);left:1.5%;z-index:4;padding:3px 10px;border-radius:8px;background:var(--card);border:2px solid var(--cy);font-size:13px;font-weight:700}
+#deckbtn{position:absolute;top:2.5%;right:1.5%;z-index:4;border-color:var(--cy);color:var(--ink)}
+#deckbtn b{color:var(--cy)}
+
+/* 뒷벽: 적 HUD + 적 + 판정 */
+.rm-wall{position:absolute;left:18%;right:18%;top:12%;bottom:40%;z-index:1}
+.en-hud{width:62%;margin:0 auto;padding-top:max(6px,7.5cqh);text-align:center;font-size:max(13px,3.2cqh)}
+.en-hud .mut{font-size:12px;line-height:1.35}
+.en-stage{position:absolute;left:50%;bottom:-3cqh;transform:translateX(-50%);width:28cqh;height:36cqh;display:flex;align-items:flex-end;justify-content:center;background:radial-gradient(ellipse at 50% 92%,rgba(0,0,0,.18),transparent 45%)}
+.en-who{display:flex;flex-direction:column;align-items:center}
+.en-head{width:11cqh;height:11cqh;border-radius:50%;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));margin-bottom:-6px;position:relative;z-index:1}
+.en-fig{width:13cqh;height:19cqh;border-radius:8px;border:2px solid var(--hot);background:linear-gradient(145deg,var(--card),var(--line));box-sizing:border-box;padding-top:12px;text-align:center;font-weight:800;font-size:max(12px,2.2cqh);line-height:1.2}
+.en-tag{position:absolute;bottom:42%;left:calc(50% + 44px);white-space:nowrap;font-size:11px;color:var(--mut)}
+.rm-info{position:absolute;right:19.5%;top:26%;width:24%;z-index:2;text-align:right}
+#judge{font-size:max(20px,5.5cqh);font-weight:800;line-height:1.2;color:var(--hot)}
+.calc{font-size:13px}.calc b{font-size:16px}
+
+/* 플레이 박스: 체력바 + 미터 + 카드 10장, 테두리 = 박자 링 */
+.rm-play{--beat:0;--cw:min(calc(22cqh * 5 / 7),calc((92cqw - 80px) / 10));position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:calc(var(--cw) * 10 + 54px);z-index:3;padding:8px 10px;background:var(--card);border:3px solid var(--turn);border-radius:10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.rm-play.enemy{--turn:#ff8a00}
+.rm-play::before{content:"";position:absolute;inset:calc((1 - var(--beat)) * -16px - 3px);border:3px solid var(--turn);border-radius:calc(12px + (1 - var(--beat)) * 16px);opacity:calc(.2 + var(--beat) * .8);box-shadow:0 0 calc(var(--beat) * 12px) var(--turn);pointer-events:none}
+.pb-hp{position:relative}
+.bar{height:20px;background:var(--line);border-radius:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff0000}
+.pb-hpt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-size:13px;font-weight:800;line-height:1;text-shadow:0 0 3px #000,0 1px 2px #000}
+#meter{display:block;width:100%;height:50px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-sizing:border-box}
+.hand{display:grid;grid-template-columns:repeat(10,var(--cw));gap:6px}
+.sl{position:relative;aspect-ratio:5/7;box-sizing:border-box;overflow:hidden;padding:6px 5px;background:var(--bg);border:2px solid var(--line);border-radius:calc(var(--cw) * .07);display:flex;flex-direction:column;gap:2px;font-size:clamp(10px,calc(var(--cw) * .085),15px);line-height:1.35}
+.sl u{text-decoration:none;font-weight:800;font-size:1.25em;color:var(--cy)}
+.sl b{font-size:1.08em}.sl em{font-style:normal;color:var(--mut)}
+.sl.em{background:transparent;border-style:dashed;opacity:.55}
+.sl.nz{background:var(--nz)}
+.sl.spot{border-color:var(--cy);box-shadow:0 0 0 3px var(--cy)}
+
+/* ===== 영역 가이드 (G) ===== */
+.guide [data-zone]{outline:2px dashed #ffd43b;outline-offset:-2px}
+.guide [data-zone]::after{content:attr(data-zone);position:absolute;left:4px;top:4px;z-index:20;padding:1px 6px;border-radius:4px;background:#ffd43b;color:#201400;font:700 11px/1.4 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+.guide .rm-play::after{top:-22px}
+#help{position:fixed;right:10px;bottom:8px;z-index:30;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="room" id="room" data-zone="방 (화면 전체, container: 방 높이 = 100cqh)">
+    <canvas class="rm-svg" id="bg" aria-hidden="true"></canvas>
+    <canvas class="rm-svg" id="crowd" aria-hidden="true"></canvas>
+    <button id="tomap" class="btn" type="button" data-zone="맵으로">🗺 맵으로</button>
+    <div id="itembar" data-zone="아이템">⏭ 간주 점프 ×1 (Space)</div>
+    <button id="deckbtn" class="btn" type="button" data-zone="내 덱">🃏 내 덱 <b>12</b></button>
+    <div id="phase" data-zone="천장: 상황 배너">플레이어 3/8박</div>
+    <div class="rm-wall" data-zone="뒷벽 (가로 18~82%, 세로 12~60%)">
+      <div class="en-hud" data-zone="적 이름·적 차례 설명" style="position:relative">
+        <div><b id="ename">네온 쥐</b></div>
+        <div class="mut" id="atk">적 차례: 9~12박 · 패 보관 + 헛박 3장</div>
+      </div>
+      <div class="en-stage" data-zone="적">
+        <div class="en-who"><div class="en-head"></div><div class="en-fig">네온 쥐</div></div>
+        <span class="en-tag">전투 중</span>
+      </div>
+    </div>
+    <div class="rm-info" data-zone="판정·피해">
+      <div id="judge">Perfect x12</div>
+      <div class="calc">쌓인 피해 <b>18</b> × 2.0</div>
+    </div>
+    <div class="rm-play" id="playbox" data-zone="플레이 박스 (테두리 = 박자 링)">
+      <div class="pb-hp" data-zone="적 체력바" style="position:relative"><div class="bar"><i id="hpb" style="width:68%"></i></div><span class="pb-hpt" id="hpt">HP 680/1000</span></div>
+      <canvas id="meter" data-zone="타이밍 미터" aria-label="타이밍 미터"></canvas>
+      <div class="hand" id="hand"></div>
+    </div>
+  </div>
+</div>
+<div id="help">G 가이드 · T 테마 · Space 미터 정지/재생 · E 적 턴 색</div>
+
+<script>
+/* ===== 샘플 데이터 (자유롭게 고쳐 시안 확인) ===== */
+const SAMPLE = {
+  bpm: 90,
+  hand: [
+    { n: '대거', t: '3 피해' }, { n: '크레셴도', t: '2 피해, 연속 사용마다 +1(최대 +4)' }, null, { n: '헛박', t: '아무 효과 없음', nz: 1 },
+    { n: '스타카토', t: '2 피해, Perfect면 4', spot: 1 }, { n: '카운트인', t: '다음 공격 피해 +3' }, null, { n: '불협화음', t: '콤보 0', nz: 1 },
+    { n: '대거', t: '3 피해' }, null
+  ],
+  enemyBeats: [8, 9, 10, 11],  // 12박 사이클에서 적 박 (주황 노트)
+  doubleFrom: null             // 예: 24 → 24박부터 반 박 노트(주황)
+};
+
+const $ = id => document.getElementById(id);
+$('hand').innerHTML = SAMPLE.hand.map((c, i) => c
+  ? '<div class="sl' + (c.nz ? ' nz' : '') + (c.spot ? ' spot' : '') + '"><u>' + ((i + 1) % 10) + '</u><b>' + c.n + '</b><em>' + c.t + '</em></div>'
+  : '<div class="sl em"><u>' + ((i + 1) % 10) + '</u></div>').join('');
+
+/* ===== 타이밍 미터 (게임 render.js의 drawMeter와 같은 모양) =====
+   가운데 원 = 타격 지점, 같은 노트가 양쪽 끝에서 가운데로. 내부 1.6배 확대(넘친 부분 잘림) */
+const METER_AHEAD = 2.0, METER_SCALE = 1.6;
+let playing = true, tBase = performance.now(), tPause = 0;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+function drawMeter(now) {
+  const cv = $('meter'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const cx = w / 2, y = h / 2, pxs = (cx - 12) / METER_AHEAD, d = 60 / SAMPLE.bpm;
+  g.translate(cx, y); g.scale(METER_SCALE, METER_SCALE); g.translate(-cx, -y);
+  const cCy = css('--cy'), cWarn = css('--warn'), cHot = css('--hot'), cLine = css('--line'), cMut = css('--mut');
+  g.fillStyle = cLine; g.fillRect(0, y - 1, w, 2);
+  g.globalAlpha = 0.16; g.fillStyle = cCy; g.fillRect(cx - 0.16 * pxs, 4, 0.32 * pxs, h - 8);
+  g.globalAlpha = 0.32; g.fillRect(cx - 0.05 * pxs, 4, 0.1 * pxs, h - 8);
+  g.globalAlpha = 1;
+  // 박 눈금 + 노트 (지금 시각 now초 기준)
+  for (let b = Math.ceil(now / d - 1); b * d - now <= METER_AHEAD; b++) {
+    const dt = b * d - now;
+    if (dt >= 0) {
+      g.fillStyle = cMut; g.globalAlpha = b % 4 === 0 ? 0.5 : 0.22;
+      for (const sx of [-1, 1]) g.fillRect(Math.round(cx + sx * dt * pxs), b % 4 === 0 ? 6 : 12, 1, b % 4 === 0 ? h - 12 : h - 24);
+    }
+    const dbl = SAMPLE.doubleFrom != null && b >= SAMPLE.doubleFrom;
+    const enemy = dbl || SAMPLE.enemyBeats.includes(((b % 12) + 12) % 12);
+    const notes = [[dt, 7]];
+    if (dbl) notes.push([dt + d / 2, 5]);
+    for (const [ndt, r0] of notes) {
+      if (ndt < -0.4 || ndt > METER_AHEAD) continue;
+      const k = ndt >= 0 ? 1 : Math.max(0, 1 + ndt / 0.4);
+      g.globalAlpha = ndt < -0.16 ? Math.max(0, 0.5 + ndt) : 1;
+      g.fillStyle = enemy ? cWarn : cCy; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+      for (const sx of ndt > 0 ? [-1, 1] : [0]) { g.beginPath(); g.arc(cx + sx * ndt * pxs, y, r0 * (ndt >= 0 ? 1 : 0.5 + 0.5 * k), 0, Math.PI * 2); g.fill(); g.stroke(); }
+    }
+  }
+  g.globalAlpha = 1; g.lineWidth = 3; g.strokeStyle = cHot;
+  g.beginPath(); g.arc(cx, y, 13, 0, Math.PI * 2); g.stroke();
+  // 박자 테두리: 다음 박까지 남은 정도 (0 → 1, 박 순간 1)
+  const frac = now / d - Math.floor(now / d);
+  $('playbox').style.setProperty('--beat', frac.toFixed(3));
+}
+function loop(t) {
+  const now = playing ? (t - tBase) / 1000 : tPause;
+  drawMeter(now);
+  drawCrowd(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ===== 랩배틀 무대 도트 아트 (8 Mile 톤: 어두운 청록 벽돌 + 형광등 + 관중 실루엣 + 필름 그레인) =====
+   방 크기에 맞춰 저해상도 캔버스에 그리고 확대(image-rendering: pixelated). 좌표는 방 기준 % (뒷벽 18~82 / 12~60). */
+const FONT={B:['110','101','110','101','110'],E:['111','100','110','100','111'],A:['010','101','111','101','101'],T:['111','010','010','010','010'],H:['101','101','111','101','101'],N:['101','111','111','111','101'],D:['110','101','101','101','110'],' ':['0','0','0','0','0']};
+const SIGN_TEXT='BEAT HAND';
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+let Q=1;
+const hash=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295};
+function wallPix(x,y,yb){ // 청록 벽돌 + 파이프
+  if(yb>=20.2&&yb<21.6)return yb<20.6?[64,104,96]:[10,16,16];
+  const bh=3*Q,bw=8*Q,row=Math.floor(y/bh),xx=x+((row&1)?bw>>1:0),bx=Math.floor(xx/bw);
+  const mortar=(y%bh===0)||(xx%bw===0);
+  const c=mortar?[11,20,20]:mul([26,48,45],.78+hash(bx,row)*.4);
+  return mul(c,Math.max(.35,1.05-.6*(yb-12)/48));
+}
+function drawRoom(){
+  const room=document.getElementById('room'),cv=document.getElementById('bg');
+  const RW=room.clientWidth,RH=room.clientHeight;if(!RW||!RH)return;
+  const ps=Math.max(2,Math.round(RH/220)),W=Math.ceil(RW/ps),H=Math.ceil(RH/ps);Q=Math.max(1,Math.round(H/117));
+  cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),d=img.data;
+  const put=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255};
+  const addC=(x,y,k,c)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;d[i]=Math.min(255,d[i]+c[0]*k);d[i+1]=Math.min(255,d[i+1]+c[1]*k);d[i+2]=Math.min(255,d[i+2]+c[2]*k);d[i+3]=255};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const px=(x+.5)/W*100,py=(y+.5)/H*100;let c;
+    if(py<12&&px>=py*1.5&&px<=100-py*1.5){ // 천장: 어둡고 안쪽으로 갈수록 연기 낀 청록
+      c=mix([8,14,14],[34,62,56],Math.pow(py/12,2.5));if(py>11.3)c=[14,26,24];
+    }else if(px>=18&&px<=82&&py>=12&&py<60){ // 뒷벽
+      if((px>=35&&px<37)||(px>=63&&px<65)){const t=px<50?(px-35)/2:(px-63)/2;c=mul(t<.3?[74,112,104]:t>.75?[14,24,24]:[34,54,50],1-.35*(py-12)/48)}
+      else c=wallPix(x,y,py);
+      if(py>58.6)c=mul(c,.55);
+    }else if(py>=60&&px>=18*(100-py)/40&&px<=100-18*(100-py)/40){ // 낡은 나무 바닥
+      const s=(py-60)/40,u=(px-50)/(32+18*s),fu=u*7+14;
+      c=mul(mix([44,42,36],[30,60,54],(1-s)*.25),.45+.55*s);
+      if(fu-Math.floor(fu)<.06)c=mul(c,.6);
+      if(hash(x,y)>.94)c=mul(c,.8);
+      if(py<61.3)c=[14,22,22];
+      {const e1=(px-18*(100-py)/40)*W/100,e2=(100-18*(100-py)/40-px)*W/100;if(Math.min(e1,e2)<1.4*Q)c=[58,92,84];}
+    }else{ // 옆벽
+      const dep=px<50?18-px:px-82,yb=36+(py-36)/(1+dep/32);
+      c=mul(wallPix(x,y,yb),1-Math.min(1,dep/18)*.55);
+    }
+    // 가운데 차가운 스포트라이트 (4x4 디더링)
+    const dx=(px-50)/40,dy=(py-46)/46,L=1-Math.sqrt(dx*dx+dy*dy);
+    if(L>0){const v=L*3,b=Math.floor(v),st=b+((v-b)*16>BAY[(((y/Q)|0)&3)*4+(((x/Q)|0)&3)]?1:0);c=mix(mul(c,1+st*.2),[190,230,215],st*.06)}
+    put(x,y,c);
+  }
+  // 천장 형광등: 쇠사슬에 매달린 틀 + 연두빛 관 (좌우 + 안쪽 가운데)
+  const fix=(yy,t0,t1)=>{const xa=(1.5*yy+(100-3*yy)*t0)/100*W,xb=(1.5*yy+(100-3*yy)*t1)/100*W,y=yy/100*H,th=Math.max(2,Math.round(1.6*Q));
+    for(const cx of [xa+2*Q,xb-2*Q])for(let k=0;k<y;k++)put(cx,k,[40,56,54]);
+    for(let x=Math.round(xa);x<=xb;x++){for(let k=-Q;k<th+Q;k++)put(x,y+k,[6,10,10]);for(let k=0;k<th;k++)put(x,y+k,k==0?[236,255,246]:[190,244,222]);}
+    for(let x=Math.round(xa)-3*Q;x<=xb+3*Q;x++)for(let k=-3*Q;k<=th+4*Q;k++){const kk=k<0?-k:k>=th?k-th+1:0;if(kk>0&&kk<=4*Q)addC(x,y+k,.16*(1-kk/(4*Q+1)),[70,200,140]);}};
+  for(const yy of [3.2,6.6,9.8]){fix(yy,.05,.30);fix(yy,.70,.95)}
+  fix(9.8,.40,.60);
+  // 벽 양쪽의 주황 창문 불빛 (8 Mile의 따뜻한 포인트)
+  const lamp=(a,b)=>{const x0=Math.round(a/100*W),x1=Math.round((a+3.2)/100*W),y0=Math.round(.27*H),y1=Math.round(.41*H);
+    for(let y=y0-3*Q;y<=y1+3*Q;y++)for(let x=x0-3*Q;x<=x1+3*Q;x++){const ox=Math.max(x0-x,0,x-x1),oy=Math.max(y0-y,0,y-y1),r=Math.hypot(ox,oy);if(r>0&&r<=3*Q)addC(x,y,.3*(1-r/(3*Q)),[255,150,50]);}
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const e=x<x0+Q||x>x1-Q||y<y0+Q||y>y1-Q;put(x,y,e?[10,12,12]:mix([255,196,100],[214,112,40],(y-y0)/(y1-y0)))}};
+  lamp(25,0);lamp(71.8,0);
+  // 기둥 위 작은 전등 2개씩
+  for(const by0 of [28,44])for(const bxp of [36,64]){const bx=bxp/100*W,by=by0/100*H;
+    for(let dy=-3*Q;dy<=3*Q;dy++)for(let dx=-3*Q;dx<=3*Q;dx++){const r=Math.hypot(dx,dy);
+      if(r<=1.2*Q)put(bx+dx,by+dy,[255,226,150]);else if(r<=3*Q)addC(bx+dx,by+dy,.3*(1-r/(3*Q)),[255,170,70]);}}
+  // 네온 간판 (게임 이름)
+  const B=Q,sx0=Math.round(.38*W),sx1=Math.round(.62*W),sy0=Math.round(.142*H),sy1=sy0+Math.max(7*Q,Math.round(.062*H));
+  for(let y=sy0;y<=sy1;y++)for(let x=sx0;x<=sx1;x++){const edge=x<sx0+B||x>sx1-B||y<sy0+B||y>sy1-B;put(x,y,edge?[70,48,36]:[7,12,12])}
+  const inW=sx1-sx0+1-2*B,inH=sy1-sy0+1-2*B,tw0=t=>[...t].reduce((a,ch)=>a+FONT[ch][0].length+1,-1);
+  let txt=SIGN_TEXT;if(tw0(txt)>inW)txt='BEAT';
+  const sc=Math.max(1,Math.min(Math.floor(inW/(tw0(txt)+2)),Math.floor(inH/5))),tw=tw0(txt)*sc,pts=[];
+  let gx=sx0+B+Math.floor((inW-tw)/2);const gy=sy0+B+Math.floor((inH-5*sc)/2);
+  for(const ch of txt){const gl=FONT[ch];for(let r=0;r<5;r++)for(let q=0;q<gl[r].length;q++)if(gl[r][q]=='1')for(let a=0;a<sc;a++)for(let b=0;b<sc;b++)pts.push([gx+q*sc+a,gy+r*sc+b]);gx+=(gl[0].length+1)*sc}
+  for(const [x,y] of pts)for(let dy=-2*Q;dy<=2*Q;dy++)for(let dx=-2*Q;dx<=2*Q;dx++){const r=Math.hypot(dx,dy);if(r>0&&r<=2*Q&&x+dx>sx0&&x+dx<sx1&&y+dy>sy0&&y+dy<sy1)addC(x+dx,y+dy,.035,[80,255,160])}
+  for(const [x,y] of pts)put(x,y,[170,255,205]);
+  // 필름 그레인 + 비네팅
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,px=(x+.5)/W*100,py=(y+.5)/H*100;
+    let v=Math.max(0,Math.hypot((px-50)/62,(py-50)/72)-.5)*1.5;v=Math.min(.55,Math.round(v*6)/6);
+    const n=(hash(x,y)-.5)*14,k=1-v;
+    for(let j=0;j<3;j++)d[i+j]=Math.max(0,Math.min(255,d[i+j]*k+n));}
+  ctx.putImageData(img,0,0);
+  buildCrowd(W,H);
+}
+
+/* ===== 움직이는 관중: 무대 사방(뒤·좌·우·앞)을 둘러싸고 박자(BPM)에 맞춰 뛴다 =====
+   별도 캔버스(#crowd)를 매 프레임 다시 그린다. 박 순간에 가장 높이 튀고, 사람마다 위상이 조금씩 달라 물결처럼 보인다.
+   kind 0 = 한 박에 한 번 / 1 = 두 배 빠르게 / 2 = 팔을 좌우로 흔듦 */
+let CR=null;
+function buildCrowd(W,H){
+  const cv=document.getElementById('crowd');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d'),img=ctx.createImageData(W,H),P=[];
+  const mk=(cx,cy,hr,col,rim,armP,seed,dir,base)=>{hr=Math.max(2,Math.round(hr));const h=hash(Math.round(cx),Math.round(cy)+seed),h2=hash(seed,Math.round(cx));
+    P.push({cx,cy,hr,col,rim,arm:h<armP?(dir||(h2<.5?-1:1)):0,kind:h2<.55?0:h2<.8?1:2,ph:h*.06+cx/W*.1,base:Math.min(H,base)})};
+  const row=(x0,x1,o)=>{const hr=Math.max(2,Math.round(o.hr*H)),step=hr*2.5;let i=0;
+    for(let cx=x0;cx<x1;cx+=step,i++)mk(cx+(hash(i,o.s)-.5)*step*.5,o.cy*H+(hash(i,o.s+7)-.5)*hr*.6,hr,o.col,o.rim,o.arm,o.s,0,o.base*H)};
+  // 뒤
+  row(.19*W,.81*W,{hr:.024,cy:.535,base:.60,col:[9,20,19],rim:[52,98,90],arm:.3,s:1});
+  row(.19*W,.81*W,{hr:.03,cy:.575,base:.60,col:[6,13,13],rim:[44,86,80],arm:.22,s:2});
+  // 좌·우: 무대 가장자리(바닥 사선)를 따라 두 줄, 안쪽(무대 쪽)으로 팔을 든다
+  const n=Math.max(4,Math.round(H/30));
+  for(const [ring,col,rim,dx,dy] of [[0,[5,12,12],[36,76,70],2.4,1.1],[1,[7,16,16],[46,92,84],0,0]])
+    for(let i=0;i<n;i++){const s=(i+.5+ring*.5)/n,hr=H*(.022+.03*s);
+      for(const side of [-1,1]){const ex=(side<0?18*(1-s):100-18*(1-s))/100*W,ey=(60+40*s)/100*H;
+        mk(ex+side*(hr*1.9+hr*dx),ey-hr*(.4+dy),hr,col,rim,.35,10+ring+(side>0?20:0),-side,ey-hr*(.4+dy)+hr*3.2)}}
+  // 앞(뒷모습)
+  row(0,W,{hr:.045,cy:.925,base:1,col:[5,10,11],rim:[40,84,78],arm:.2,s:3});
+  row(0,W,{hr:.056,cy:.99,base:1,col:[3,6,7],rim:[34,70,66],arm:.15,s:4});
+  CR={ctx,img,W,H,P,Q};
+}
+function drawCrowd(now){
+  if(!CR)return;const {ctx,img,W,H,P,Q}=CR,d=img.data;d.fill(0);
+  const put=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255};
+  const fr=now/(60/SAMPLE.bpm);
+  for(const p of P){
+    const u=fr*(p.kind==1?2:1)+p.ph,cs=Math.abs(Math.cos(Math.PI*u)),bob=cs*cs,hr=p.hr,off=Math.round(bob*hr*.5);
+    const cy=p.cy-off,cx=p.cx,k=1+bob*.7,rim=[p.rim[0]*k,p.rim[1]*k,p.rim[2]*k],col=p.col;
+    for(let dy=-hr;dy<=hr;dy++)for(let dx=-hr;dx<=hr;dx++){const r=Math.hypot(dx,dy);if(r<=hr)put(cx+dx,cy+dy,(dy<-hr*.5&&r>hr-1.4*Q)?rim:col)}
+    const y0=cy+Math.round(hr*.9);
+    for(let y=y0;y<=p.base;y++){const hw=Math.min(hr*2.2,hr*(1+(y-y0)/(hr*.9)*.9));for(let x=Math.round(cx-hw);x<=Math.round(cx+hw);x++)put(x,y,y<y0+Q?rim:col)}
+    if(p.arm){const a=p.arm,sway=p.kind==2?Math.sin(2*Math.PI*u)*hr*.6:0,sx=cx+a*hr*1.7,ex=cx+a*hr*2.3+a*sway,ey=cy-hr*1.6-(p.kind==2?0:bob*hr*.6);
+      const n=Math.max(4,Math.round(y0-ey)),th=Math.max(1,Math.round(hr*.34));
+      for(let q=0;q<=n;q++){const t=q/n,x=sx+(ex-sx)*t,y=y0+(ey-y0)*t;for(let b=0;b<th;b++)put(x+b-th/2,y,col)}
+      for(let dy=-hr*.5;dy<=hr*.5;dy++)for(let dx=-hr*.5;dx<=hr*.5;dx++)if(Math.hypot(dx,dy)<=hr*.5)put(ex+dx,ey+dy,dy<-hr*.2?rim:col)}
+  }
+  ctx.putImageData(img,0,0);
+}
+new ResizeObserver(drawRoom).observe(document.getElementById('room'));
+drawRoom();
+
+addEventListener('keydown', e => {
+  if (e.code === 'KeyG') document.body.classList.toggle('guide');
+  else if (e.code === 'KeyT') document.documentElement.classList.toggle('light');
+  else if (e.code === 'KeyE') $('playbox').classList.toggle('enemy');
+  else if (e.code === 'Space') {
+    e.preventDefault();
+    if (playing) { tPause = (performance.now() - tBase) / 1000; playing = false; }
+    else { tBase = performance.now() - tPause * 1000; playing = true; }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노드 맵 생성 데모</title>
+<style>
+body{margin:0;background:#0b0618;color:#eee;font:14px sans-serif}
+#bar{position:sticky;top:0;z-index:5;background:#150a28ee;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #3a2a4a}
+button{background:#3a2a4a;color:#fff;border:1px solid #6a4a8a;padding:6px 10px;border-radius:6px;cursor:pointer}
+button:hover{background:#5a3a7a}
+#info{margin-left:auto;color:#ffd34a}
+svg{display:block;margin:0 auto;max-width:100%}
+.n{cursor:default}.n.ok{cursor:pointer}
+@keyframes pulse{50%{opacity:.35}}
+.ring{animation:pulse 1s infinite}
+</style>
+<div id="bar">
+  <button id="over">☠ 게임오버 → 새 맵</button>
+  <button id="same">↺ 같은 시드로 재시작</button>
+  <span id="info"></span>
+</div>
+<svg id="sv"></svg>
+<script src="mapgen.js"></script>
+<script>
+const ICON={start:'🚩',battle:'⚔️',event:'❗',camp:'🔥',shop:'🛒',elite:'☠️'};
+const SN={stage1:'1',stage2:'2',stage3:'3',boss:'👹'};
+const SL={stage1:'스테이지 1',stage2:'스테이지 2',stage3:'스테이지 3',boss:'마왕'};
+let run;
+function newRun(seed){run=MapGen.createRun(seed);draw();}
+function draw(){
+  const m=run.map,sv=document.getElementById('sv');
+  sv.setAttribute('viewBox',`0 0 ${m.width} ${m.height}`);sv.setAttribute('width',m.width);sv.setAttribute('height',m.height);
+  const reach=new Set(MapGen.reachable(run));
+  let h='';
+  m.edges.forEach(([a,b])=>{const A=m.nodes[a],B=m.nodes[b];
+    const used=run.cleared.has(a)&&run.cleared.has(b);
+    h+=`<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${used?'#ffd34a':'#5a4a6a'}" stroke-width="${used?4:3}" stroke-dasharray="${used?'':'6 6'}"/>`});
+  m.nodes.forEach(n=>{
+    const isSt=n.kind==='stage',r=isSt?26:18,ok=reach.has(n.id)&&MapGen.canMove(run,n.id),done=run.cleared.has(n.id),cur=run.current===n.id;
+    const fill=isSt?'#6a1530':'#2a1a3a',stroke=cur?'#fff':ok?'#ffd34a':isSt?'#d8344a':'#6a4a8a';
+    h+=`<g class="n ${ok?'ok':''}" data-id="${n.id}" opacity="${done&&!cur?.55:1}">`;
+    if(ok)h+=`<circle class="ring" cx="${n.x}" cy="${n.y}" r="${r+7}" fill="none" stroke="#ffd34a" stroke-width="3"/>`;
+    h+=`<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${cur?5:3}"/>`;
+    h+=`<text x="${n.x}" y="${n.y+(isSt?9:7)}" text-anchor="middle" font-size="${isSt?26:20}" fill="#fff" font-weight="bold">${isSt?SN[n.type]:ICON[n.type]}</text>`;
+    if(isSt)h+=`<text x="${n.x}" y="${n.y-r-8}" text-anchor="middle" font-size="13" fill="#ffd34a" font-weight="bold">${SL[n.type]}</text>`;
+    h+='</g>';
+  });
+  sv.innerHTML=h;
+  sv.querySelectorAll('.n.ok').forEach(g=>g.onclick=()=>{MapGen.move(run,+g.dataset.id);draw();scrollCur()});
+  const names=['스테이지 1','스테이지 2','스테이지 3','마왕'];
+  document.getElementById('info').textContent=`시드 ${run.seed} · ${run.won?'🏰 클리어!':'다음: '+names[run.stage]}`;
+}
+function scrollCur(){const n=run.map.nodes[run.current];window.scrollTo({top:n.y-innerHeight*.6,behavior:'smooth'})}
+document.getElementById('over').onclick=()=>{newRun((Math.random()*1e9)|0);scrollCur()};
+document.getElementById('same').onclick=()=>{newRun(run.seed);scrollCur()};
+newRun((Math.random()*1e9)|0);setTimeout(scrollCur,50);
+</script>

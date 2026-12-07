@@ -1,0 +1,12 @@
+/* Free roam 맵: 칸 배치는 게임을 실행할 때마다 js/game/runmap.js가 무작위로 만들어 MN을 채운다.
+   고정인 것은 스테이지 칸뿐이다 (가운데 행, 이 순서대로): 시작점 바로 오른쪽이 스테이지 1이고,
+   스테이지 1 → 2 → 3 → 보스를 차례로 거쳐야만 다음으로 갈 수 있다. id는 STAGE_DEFS의 node·NODE_AMBIENCE와 같아야 한다.
+   impl이 없는 칸(스테이지 3 등)은 미구현 칸으로, Space를 누르면 통과 처리된다 */
+export const MAP_STAGE_NODES = [
+  { id: 'a', t: 'battle', impl: 1, lb: '스테이지 1 · 재즈', bld: 'jazzbar' },
+  { id: 'd', t: 'battle', impl: 1, lb: '스테이지 2', bld: 'brooklyn' },
+  { id: 'c3', t: 'battle', lb: '스테이지 3' },
+  { id: 'z', t: 'boss', impl: 1, lb: '보스' }
+];
+/* 칸 목록 { id, c 열, r 행(0~2), t 종류(MT), nx 이어진 칸 id들, impl, lb 이름, bld 건물 }. runmap.js의 generateMap이 채움 */
+export const MN = [];
