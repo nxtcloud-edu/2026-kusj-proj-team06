@@ -11,6 +11,7 @@ import { initDeckUI, isDeckOpen, closeDeck } from './ui/deck.js';
 import { initDevPanel } from './ui/devPanel.js';
 import { setRoomTheme, roomFrame } from './stage/room.js';
 import { drawPxUI } from './stage/pxui.js';
+import { enemyAnimFrame } from './stage/enemyAnim.js';
 import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
 
 /* 박자 링: s = 2(다음 박까지 한 박 남음) → 1(박 순간). 화면에서는 플레이 박스 테두리가 이 역할을 한다
@@ -225,6 +226,8 @@ function loop() {
   const fr = state.trk && (state.mode === 'battle' || state.mode === 'muted' || state.mode === 'finale') ? (vT() - state.trk.t0) / state.trk.dur : tNow * 1.5;
   roomFrame(tNow, fr);
   drawPxUI();
+  document.body.classList.toggle('finale-lb', state.mode === 'finale'); // 피날레 레터박스 (모든 스테이지)
+  enemyAnimFrame(fr); // 적 모션 (박자에 맞춰)
   requestAnimationFrame(loop);
 }
 

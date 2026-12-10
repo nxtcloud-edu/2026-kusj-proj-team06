@@ -1,4 +1,11 @@
-import { PL, S, $, STAGE_DEFS, CUR } from './config.js';
+import { PL, S, $, STAGE_DEFS, CUR, comboMul } from './config.js';
+
+/* 사이클 정산 수식 (battle.js의 settle이 그대로 씀): 쌓인 피해 × 지금 콤보 배율, 반올림.
+   실제 HP는 깎지 않고 '지금 정산하면 들어갈 피해'만 돌려준다 → 체력바 예약 게이지 (render.js의 updateHpBar)
+   battle.js가 render.js를 import하므로 순환을 피하려고 state.js에 둔다 */
+export function getPreviewDamage() {
+  return Math.round(state.pending * comboMul(state.combo));
+}
 
 export function newRoundStems(n) {
   return Array.from({ length: n }, () => ({

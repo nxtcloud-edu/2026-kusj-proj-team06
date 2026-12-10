@@ -44,8 +44,8 @@ export const STAGE_DEFS = [
   {
     no: 1, name: '재즈', node: 'a', theme: 'jazz', // theme = 전투 방 꾸미기 (js/stage/room.js, tools/stage_sketch_jazzbar.html)
     rounds: [
-      { n: '라운드 1/2', e: '네온 쥐', bpm: 90, hp: 1000, pen: ['dis'], pn: 1, g: '페이즈 1 · 누아르 마이너' },
-      { n: '라운드 2/2', e: '플레처', bpm: 120, hp: 1350, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 · 다크 스윙', pc: 1, sprite: 'character/fletcher_kof_sprite.png' } // sprite = 적 그림 (없으면 머리·몸통 모양)
+      { n: '라운드 1/2', e: '네온 쥐', bpm: 90, hp: 1000, pen: ['dis'], pn: 1, g: '페이즈 1 · 누아르 마이너', anim: 'sax' },
+      { n: '라운드 2/2', e: '플레처', bpm: 120, hp: 1350, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 · 다크 스윙', pc: 1, sprite: 'character/fletcher_kof_sprite.png', anim: 'fletcher' } // sprite = 적 그림 (없으면 머리·몸통 모양)
     ]
   },
   {
@@ -54,10 +54,11 @@ export const STAGE_DEFS = [
     no: 2, name: '이름 미정', node: 'd', theme: 'rap', // tools/stage_sketch_rapbattle.html
     rounds: [
       // pat: 'scatter' = 적 공격 패턴 (state.js의 enemyBeatsOf): 적 박마다 헛박 2장, 사이클마다 적 박 위치가 바뀜
-      { n: '라운드 1/2', e: '래퍼', sprite: 'character/rapper_sprite.png', bpm: 110, hp: 1700, pen: ['dis'], pn: 1, g: '페이즈 1 (임시)', pc: 1, pat: 'scatter', strike: 1 }, // strike = 적 박마다 헛박 장수
+      // anim = 적 모션 시트 (idle·hit·down·attack_ready·attack, js/stage/enemyAnim.js)
+      { n: '라운드 1/2', e: '래퍼', sprite: 'character/rapper_sprite.png', anim: 'rapper', bpm: 110, hp: 1700, pen: ['dis'], pn: 1, g: '페이즈 1 (임시)', pc: 1, pat: 'scatter', strike: 1 }, // strike = 적 박마다 헛박 장수
       // hit: 'hat' = 이 라운드의 카드 타격음은 모두 하이햇 (sfx.js의 hatHit)
       // pat: 'scatter' + strike: 1 = 라운드 1과 같은 적 공격 패턴, 적 박마다 헛박 1장
-      { n: '라운드 2/2', e: '적 B (임시)', bpm: 136, hp: 1700, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 (임시)', pc: 1, hit: 'hat', pat: 'scatter', strike: 1 }
+      { n: '라운드 2/2', e: '적 B (임시)', bpm: 136, hp: 1700, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 (임시)', pc: 1, hit: 'hat', pat: 'scatter', strike: 1, anim: 'dj' }
     ]
   },
   {
@@ -65,8 +66,8 @@ export const STAGE_DEFS = [
     // 음원은 audio/stage3/r1/, r2/. ※ 이름(name)·적 이름(e)·분위기(g)·BPM·체력은 임시값
     no: 3, name: '이름 미정', node: 'c3', theme: 'rock', // tools/stage_sketch_rock.html
     rounds: [
-      { n: '라운드 1/2', e: '적 C (임시)', bpm: 78, hp: 1900, pen: ['dis'], pn: 1, g: '페이즈 1 (임시)', pc: 1, pat: 'scatter', strike: 1 },
-      { n: '라운드 2/2', e: '적 D (임시)', bpm: 90, hp: 2100, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 (임시)', pc: 1, pat: 'scatter', strike: 1 }
+      { n: '라운드 1/2', e: '적 C (임시)', bpm: 78, hp: 1900, pen: ['dis'], pn: 1, g: '페이즈 1 (임시)', pc: 1, pat: 'scatter', strike: 1, anim: 'rocker78' },
+      { n: '라운드 2/2', e: '적 D (임시)', bpm: 90, hp: 2100, pen: ['dis', 'bomb'], pn: 1, g: '페이즈 2 (임시)', pc: 1, pat: 'scatter', strike: 1, anim: 'rocker90' }
     ]
   },
   {
@@ -79,7 +80,7 @@ export const STAGE_DEFS = [
       // hit: 'nometal' = 카드 타격음에서 금속 소리(라이드 심벌·금속음)만 빼고 북소리는 모두 (sfx.js의 drum)
       // pat: 'scatter' + strike: 1 = 적 공격 페이즈 없이 플레이어 박과 적 박이 섞여 나옴 (스테이지 2·3과 같음), 적 박마다 헛박 1장
       // dblWarn = 더블 타임 구간: 공격 박마다 점멸해 둔 칸에 헛박 생성 + 동시에 다른 칸 점멸 (반복)
-      { n: '보스전', e: '보스', bpm: 140, hp: 3500, pen: ['dis'], pn: 1, g: '최종 보스', hit: 'nometal', pat: 'scatter', strike: 1, dblWarn: true }
+      { n: '보스전', e: '보스', bpm: 140, hp: 3500, pen: ['dis'], pn: 1, g: '최종 보스', hit: 'nometal', pat: 'scatter', strike: 1, dblWarn: true, anim: 'devil' }
     ]
   }
 ];

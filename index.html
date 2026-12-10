@@ -28,7 +28,7 @@
         </div>
         <div class="en-stage" aria-label="적 연출 영역">
           <div class="slash-fx"></div>
-          <div class="en-who"><img class="en-spr" id="enspr" alt="" hidden><div class="en-crown" aria-hidden="true"></div><div class="en-head" aria-hidden="true"></div><div class="en-fig" id="enfig">적</div></div>
+          <div class="en-who"><img class="en-spr" id="enspr" alt="" hidden><canvas class="en-spr en-anim" id="enanim" hidden aria-hidden="true"></canvas><div class="en-crown" aria-hidden="true"></div><div class="en-head" aria-hidden="true"></div><div class="en-fig" id="enfig">적</div></div>
           <span class="en-tag" id="entag">대기 중</span>
         </div>
       </div>
@@ -40,12 +40,14 @@
     <!-- 플레이 박스: 적 체력바 + 가로 타이밍 미터(채보) + 카드 10칸을 한 테두리로 묶음.
          테두리가 박자 링 역할: 박이 다가오면 바깥 테두리가 안으로 좁혀 들어와 박 순간에 박스 테두리와 겹친다 (--beat, main.js) -->
     <div class="rm-play" id="playbox">
-      <div class="pb-hp"><span class="pb-hpt" id="einfo"></span><div class="bar" id="hpbar"><i id="hpb"></i></div></div>
+      <div class="pb-hp"><span class="pb-hpt" id="einfo"></span><div class="bar hp3" id="hpbar"><i class="hp-y" id="hpy"></i><i class="hp-g" id="hpb"></i><i class="hp-fx" id="hpfx"></i></div></div>
       <canvas id="meter" class="meter" aria-label="타이밍 미터"></canvas>
       <div class="hand" id="hand"></div>
       <!-- 플레이어 하단 도트 UI (모든 스테이지 공통, js/stage/pxui.js): 위 요소들은 자리만 잡고 이 캔버스가 그린다 -->
       <canvas id="pxui" aria-hidden="true"></canvas>
     </div>
+    <!-- 피날레 레터박스: state.mode === 'finale'일 때 body.finale-lb로 위아래 검은 띠가 들어오고 UI는 사라진다 (main.js loop) -->
+    <div class="rm-lb top" aria-hidden="true"></div><div class="rm-lb bot" aria-hidden="true"></div>
   </div>
   <!-- 화면에 표시하지 않는 요소 (게임 로직이 값을 쓰는 곳이라 남겨 둠): 머리글, 박자 트랙, 박자 링, 패시브·콤보·사운드·카드 설명 -->
   <div hidden aria-hidden="true">

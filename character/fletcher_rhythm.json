@@ -1,0 +1,41 @@
+{
+ "bpm": 120,
+ "beat_ms": 500,
+ "frame_ms": 62.5,
+ "frame_w": 144,
+ "frame_h": 160,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "frames": 16,
+   "beats": 2,
+   "loop": true
+  },
+  "ready_in": {
+   "row": 1,
+   "frames": 8,
+   "beats": 1,
+   "loop": false
+  },
+  "ready_hold": {
+   "row": 2,
+   "frames": 8,
+   "beats": 1,
+   "loop": true
+  },
+  "attack": {
+   "row": 3,
+   "frames": 8,
+   "beats": 1,
+   "loop": true,
+   "impact_frame": 0
+  },
+  "hit": {
+   "row": 4,
+   "frames": 8,
+   "beats": 1,
+   "loop": false,
+   "impact_frame": 0
+  }
+ }
+}

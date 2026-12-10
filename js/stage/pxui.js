@@ -46,10 +46,10 @@ function ringSprite(col) {
 /* 지금 화면 상태를 문자열로: 바뀌었으면 정적 층을 다시 그림 */
 function signature(box) {
   const b = box.getBoundingClientRect();
-  const hand = $('hand'), hp = $('einfo'), hpb = $('hpb'), meter = $('meter');
+  const hand = $('hand'), hp = $('einfo'), meter = $('meter');
   const turn = getComputedStyle(box).getPropertyValue('--turn').trim();
   const room = $('room');
-  return [Math.round(b.width), Math.round(b.height), hand ? hand.innerHTML : '', hp ? hp.textContent : '', hpb ? hpb.style.width : '', meter ? meter.style.display : '', turn, room ? room.className : ''].join('§');
+  return [Math.round(b.width), Math.round(b.height), hand ? hand.innerHTML : '', hp ? hp.textContent : '', meter ? meter.style.display : '', turn, room ? room.className : ''].join('§');
 }
 
 function build(box) {
@@ -77,13 +77,7 @@ function build(box) {
   pbox(g, B.x, B.y, B.w, B.h, null, c.turn, 4);
   pbox(g, B.x + 2, B.y + 2, B.w - 4, B.h - 4, ra(c.card, 0.45), c.line, 2);
   for (const [sx, sy] of [[B.x + 6, B.y + 6], [B.x + B.w - 9, B.y + 6], [B.x + 6, B.y + B.h - 9], [B.x + B.w - 9, B.y + B.h - 9]]) pf(g, '#ffd27a', sx, sy, 3, 3);
-  // 체력바 (용암 줄무늬)
-  if (hp && hp.w > 8) {
-    pbox(g, hp.x, hp.y, hp.w, hp.h, 'rgba(26,3,6,.55)', '#000', 2);
-    const iw = Math.round((hp.w - 8) * (parseFloat(($('hpb') || {}).style?.width) || 0) / 100);
-    for (let x = 0; x < iw; x++) for (let y = 0; y < hp.h - 8; y++) pf(g, y < 2 ? '#ffe9a0' : y > hp.h - 11 ? '#8a0a06' : (((x + y * 2) >> 3) & 1) ? '#ff6a10' : '#e01c0a', hp.x + 4 + x, hp.y + 4 + y, 1, 1);
-    pxText(g, ($('einfo') || {}).textContent || '', hp.x, hp.y + Math.round((hp.h - 16) / 2), 13, '#fff', { w: hp.w, center: 1, bold: 1, sh: '#3a0000', o4: 1 });
-  }
+  // 체력바는 DOM(#hpbar 3겹, render.js의 updateHpBar)이 캔버스 위에 직접 보인다 (CSS 애니메이션 때문에 캔버스로 그리지 않음)
   // 미터 판
   if (mt) pbox(g, mt.x, mt.y, mt.w, mt.h, ra(c.bg, 0.45), c.line, 2);
   // 카드 10장 (DOM의 .sl에서 번호·이름·설명·상태를 읽음)

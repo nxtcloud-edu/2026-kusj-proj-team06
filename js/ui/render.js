@@ -1,7 +1,8 @@
 import { $, C, PEN, PAS, S, PL, PRE, CUR, NP, TH, LN, comboMul, stageLabel } from '../config.js';
 import { updateDeckUI } from './deck.js';
-import { state, intro, hasAnyStem, hasCustomFinale, getActiveChart, activeBpm, noteCycle, patternRound, enemyBeatsOf, isEnemyBeat, strikeCount } from '../state.js';
+import { state, getPreviewDamage, intro, hasAnyStem, hasCustomFinale, getActiveChart, activeBpm, noteCycle, patternRound, enemyBeatsOf, isEnemyBeat, strikeCount } from '../state.js';
 import { chartOccurrences, isDoubleBeat, doubleStateOf } from '../game/timing.js';
+import { setEnemyAnim } from '../stage/enemyAnim.js';
 
 export function jd(t, k) {
   const e = $('judge');
@@ -100,6 +101,31 @@ export function detail() {
   return ['<b>' + d.n + '</b> <small>· ' + d.t + '</small><br>' + d.x, spot];
 }
 
+/* 적 체력바 3겹 (index.html #hpbar): 어두운 배경 / 노란 예약 게이지(#hpy = 지금 실제 HP) / 초록 예상 잔여 게이지(#hpb = HP − getPreviewDamage()).
+   render()마다 다시 계산하므로 판정 성공(play)이면 초록이 줄고, Miss로 콤보가 0이 되면 줄어든 예상 피해만큼 다시 차오른다.
+   예상 잔여가 0 이하면 .lethal = 붉게 점멸 */
+export function updateHpBar() {
+  const bar = $('hpbar'), y = $('hpy'), g = $('hpb');
+  if (!bar || !y || !g) return;
+  const max = state.maxHp, hp = Math.max(0, state.hp), pre = getPreviewDamage();
+  const pct = v => (max ? Math.max(0, Math.min(1, v / max)) * 100 : 0) + '%';
+  y.style.width = pct(hp);
+  g.style.width = pct(hp - pre);
+  bar.classList.toggle('lethal', pre > 0 && hp > 0 && hp - pre <= 0);
+}
+
+/* 사이클 정산으로 실제 HP가 깎인 순간 (battle.js settle → 'hp-settle'): 깎인 구간(노란 예약 자리)에 하얀 섬광을 띄우고 사라지게 */
+window.addEventListener('hp-settle', e => {
+  updateHpBar();
+  const fx = $('hpfx'), d = e.detail || {};
+  if (!fx || !d.max || !(d.before > d.after)) return;
+  fx.style.left = Math.max(0, d.after / d.max * 100) + '%';
+  fx.style.width = Math.min(100, (Math.min(d.before, d.max) - d.after) / d.max * 100) + '%';
+  fx.classList.remove('on');
+  void fx.offsetWidth; // 애니메이션 다시 시작
+  fx.classList.add('on');
+});
+
 export function render() {
   document.querySelectorAll('#rsbar button').forEach((b, k) => b.classList.toggle('cur', k === state.si));
   const activeR = state.previewingRound >= 0 ? state.previewingRound : state.si;
@@ -114,9 +140,17 @@ export function render() {
   // 적 그림(라운드 데이터 sprite): 있으면 머리·몸통 모양 대신 그 그림을 세운다
   const spr = $('enspr');
   if (spr) {
-    if (s.sprite) { if (spr.getAttribute('src') !== s.sprite) spr.src = s.sprite; spr.alt = s.e; spr.hidden = false; }
-    else spr.hidden = true;
-    enBox.classList.toggle('sprite', !!s.sprite);
+    const an = $('enanim');
+    // 모션 시트(anim)가 있으면 움직이는 캔버스, 없으면 그림 한 장(sprite)
+    if (s.anim && an) { spr.hidden = true; an.hidden = false; setEnemyAnim(s.anim, an); }
+    else {
+      if (an) an.hidden = true;
+      setEnemyAnim(null);
+      if (s.sprite) { if (spr.getAttribute('src') !== s.sprite) spr.src = s.sprite; spr.alt = s.e; spr.hidden = false; }
+      else spr.hidden = true;
+    }
+    enBox.classList.toggle('sprite', !!(s.sprite || s.anim));
+    enBox.classList.toggle('anim', !!s.anim);
   }
   if (state.mode === 'muted') enTag.textContent = '빈사 (뮤트)';
   else if (state.mode === 'finale') enTag.textContent = state.previewingRound >= 0 ? '격파 미리듣기!' : '격파!';
@@ -125,11 +159,11 @@ export function render() {
 
   $('ename').textContent = s.e + (intro() ? ' (무적)' : state.mode === 'muted' ? ' (치명타!)' : state.mode === 'finale' ? ' (격파!)' : '');
   $('einfo').textContent = 'HP ' + state.hp + '/' + state.maxHp;
-  $('hpb').style.width = (state.maxHp ? state.hp / state.maxHp * 100 : 0) + '%';
+  updateHpBar();
   $('atk').textContent = (patternRound()
     ? '적 공격 패턴: 사이클(12박)마다 적 박 4번, 적 박마다 헛박 ' + strikeCount() + '장 (첫 사이클 마지막 4박 → 다음 사이클 2박 간격 → 이후 무작위), 쌓인 피해는 사이클 첫 박에 정산, 방해 카드 ' + s.pn + '장/사이클'
     : state.EB ? '적 차례: 내 패를 비우고 헛박 ' + NP + '장 삽입, 방해 카드 ' + s.pn + '장/턴 덱에 섞임' + ($('nodis').checked ? '(불협화음 제외)' : '') : '적 차례 없음: 플레이어 ' + PL + '박마다 쌓인 피해를 정산합니다') + (state.buff ? ', 카운트인 +' + state.buff : '');
-  $('calc').innerHTML = '쌓인 피해 <b>' + state.pending + '</b> × 배율 <b>' + m.toFixed(1) + '</b> = 정산 예상 <b>' + Math.round(state.pending * m) + '</b>';
+  $('calc').innerHTML = '쌓인 피해 <b>' + state.pending + '</b> × 배율 <b>' + m.toFixed(1) + '</b> = 정산 예상 <b>' + getPreviewDamage() + '</b>';
 
   const ph = phase();
   $('phase').className = ph[0];

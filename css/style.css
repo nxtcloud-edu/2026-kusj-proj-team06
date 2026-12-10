@@ -513,3 +513,29 @@ body.pxui-on .rm-play>#pxui{display:block;visibility:visible;position:absolute;i
 .en-spr[hidden]{display:none}
 .en.sprite .en-head,.en.sprite .en-fig,.en.sprite .en-crown,.room.th-demon .en.sprite .en-crown{display:none}
 .room .en.sprite .en-tag{left:calc(50% + 14cqh)}
+/* 적 모션 캔버스 (라운드 데이터 anim): 128×160 프레임을 픽셀 그대로 확대. 모션 자체에 피격·패배가 있으므로 CSS 기울임·쓰러짐 연출은 끈다 */
+.en-anim{aspect-ratio:128/160;image-rendering:pixelated;image-rendering:crisp-edges}
+.en.anim .en-who,.en.anim.cracked .en-who,.en.anim.defeating .en-who{animation:none;transform:none}
+/* 피날레 레터박스 (모든 스테이지): body.finale-lb = state.mode === 'finale'. 위아래 검은 띠가 밀려 들어오고 UI는 사라진다. 적·방 그림은 그대로 */
+.room .rm-lb{position:absolute;left:0;right:0;height:13%;z-index:6;background:#000;pointer-events:none;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.room .rm-lb.top{top:0;transform:translateY(-101%)}
+.room .rm-lb.bot{bottom:0;transform:translateY(101%)}
+body.finale-lb .room .rm-lb{transform:none}
+.room #phase,.room #tomap,.room #itembar,.room .rm-info,.room .rm-play,.room .en-hud,.room .en-tag,#deckbtn,#devbtn{transition:opacity .3s}
+body.finale-lb .room #phase,body.finale-lb .room #tomap,body.finale-lb .room #itembar,body.finale-lb .room .rm-info,body.finale-lb .room .rm-play,body.finale-lb .room .en-hud,body.finale-lb .room .en-tag,body.finale-lb #deckbtn,body.finale-lb #devbtn{opacity:0;pointer-events:none}
+/* 적 체력바 3겹 (render.js의 updateHpBar): 어두운 배경 / 노란 예약 게이지(.hp-y = 실제 HP) / 초록 예상 잔여(.hp-g = HP − 예상 피해).
+   도트 UI(pxui)는 체력바를 그리지 않고 이 DOM이 캔버스 위에 보인다 */
+body.pxui-on .rm-play>.pb-hp{visibility:visible;z-index:2}
+.pb-hp .bar.hp3{position:relative;background:rgba(26,3,6,.88);border:2px solid #000;border-radius:0;box-sizing:border-box;overflow:hidden}
+.pb-hp .hp3 i{position:absolute;left:0;top:0;bottom:0;height:auto;display:block}
+.pb-hp .hp3 .hp-y{background:linear-gradient(#fff2a8 0 18%,#ffd43b 18% 78%,#c99a10 78%);transition:none}
+.pb-hp .hp3 .hp-g{background:linear-gradient(#b8ffb0 0 18%,#2fd14a 18% 78%,#178a2a 78%);transition:width .18s ease-out}
+.pb-hp .hp3 .hp-fx{width:0;opacity:0;background:#fff;transition:none;pointer-events:none}
+.pb-hp .hp3 .hp-fx.on{animation:hpSettle .5s ease-out forwards}
+@keyframes hpSettle{0%{opacity:1;background:#ffd43b}12%{opacity:1;background:#fff;box-shadow:0 0 10px 2px #fff}100%{opacity:0;background:#fff}}
+.pb-hp .hp3.lethal{animation:hpLethal .4s steps(1) infinite}
+.pb-hp .hp3.lethal .hp-y{animation:hpLethalY .4s steps(1) infinite}
+@keyframes hpLethal{0%{border-color:#ff2a2a;box-shadow:0 0 8px 1px #ff2a2a}50%{border-color:#000;box-shadow:none}}
+@keyframes hpLethalY{0%{background:#ff2a2a}50%{background:#ffd43b}}
+/* 모션 시트 적(.en.anim)은 마왕성 테마의 둥둥 뜨기(dkFloat)를 끈다 (달려 들어오기·변신이 흔들리지 않게) */
+.room.th-demon .en.anim:not(.defeating) .en-who{animation:none}

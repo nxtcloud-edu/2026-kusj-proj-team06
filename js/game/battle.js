@@ -1,5 +1,5 @@
 import { $, C, PEN, NODISC, usable, POOL, PAS, S, PL, PRE, CUR, NP, PENCAP, TH, comboMul, START_DECK, stageLabel } from '../config.js';
-import { state, shuffle, intro, hasAnyStem, activeBpm, noteCycle, patternRound, enemyBeatsOf, getActiveChart, strikeCount } from '../state.js';
+import { state, getPreviewDamage, shuffle, intro, hasAnyStem, activeBpm, noteCycle, patternRound, enemyBeatsOf, getActiveChart, strikeCount } from '../state.js';
 import { drum, playCrunch, missTick } from '../audio/sfx.js';
 import { clearFinTimers, stopPreview, stopFinaleAudio, stopStemsAt, startRoundStems, playRoundFinale, stopLoopPreview } from '../audio/stem.js';
 import { timing, firstSerialAfter, noteStepStart, chartOccurrences, doubleStateOf } from './timing.js';
@@ -107,6 +107,7 @@ export function play(n, perf, se, g, isAccent) {
   const accBonus = (isAccent && perf && d > 0) ? 2 : 0;
   if (accBonus) pop('🔥 강박 보너스 +2!');
   state.pending += d + accBonus;
+  if (d + accBonus > 0) state.enemyFx = { kind: 'hit', at: performance.now() }; // 적 모션: 피격
 
   // 콤보: Bad(와 Miss, timing.js)에서 끊김. Perfect/Good/Normal은 +1 (채보 강박 Perfect는 +2).
   // 불협화음은 사용하면 0, 방해 카드는 콤보를 올리지 않는다.
@@ -179,13 +180,15 @@ function countIdleBeat(L) {
 }
 
 export function settle() {
-  const m = comboMul(state.combo);
-  const d = Math.round(state.pending * m);
-  if (state.pending > 0) {
+  const d = getPreviewDamage(); // = 쌓인 피해 × 콤보 배율 (예약 게이지와 같은 수식)
+  const before = state.hp, hit = state.pending > 0;
+  if (hit) {
     state.hp -= d;
     pop('-' + d);
   }
   state.pending = 0;
+  // 체력바: 확정 차감 순간 노란 예약 구간이 하얗게 반짝이고 사라짐 (render.js가 받음)
+  if (hit) window.dispatchEvent(new CustomEvent('hp-settle', { detail: { before, after: Math.max(0, state.hp), max: state.maxHp, dmg: d } }));
   if (state.hp <= 0) {
     state.hp = 0;
     render();
@@ -199,6 +202,7 @@ export function enterEnemy(L) {
   state.sel = null;
   state.nextFree = L;
   shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, NP).forEach(i => state.hand[i] = 'noise');
+  state.enemyFx = { kind: 'attack', at: performance.now() }; // 적 모션: 공격
   pop('패 보관! 헛박 카드 ' + NP + '장');
   jd('헛박 카드를 지우세요', 'x');
 }
@@ -265,6 +269,7 @@ function enemyStrike() {
     }
     added++;
   }
+  state.enemyFx = { kind: 'attack', at: performance.now() }; // 적 모션: 공격
   pop('⚔ 적 공격! 헛박 +' + added);
   jd('⚔ 적 공격! 헛박 ' + added + '장', 'x');
   const en = $('en');
@@ -329,6 +334,7 @@ function doubleTick(msg) {
     if (!state.hand[i]) state.hand[i] = 'noise';
     else if (!addNoise()) { over(); return false; } // 그 칸이 이미 찼으면 다른 빈 칸에
     if (msg) jd(msg, 'x');
+    state.enemyFx = { kind: 'attack', at: performance.now() }; // 적 모션: 공격
     const en = $('en');
     en.classList.remove('struck');
     void en.offsetWidth;
@@ -342,6 +348,7 @@ function doubleTick(msg) {
     return false;
   }
   if (msg) jd(msg, 'x');
+  state.enemyFx = { kind: 'attack', at: performance.now() }; // 적 모션: 공격
   const en = $('en');
   en.classList.remove('struck');
   void en.offsetWidth;
@@ -481,6 +488,7 @@ export function win() {
 
 export function pick(id) {
   state.discard.push(id);
+  state.enemyDown = performance.now(); // 적 모션: 패배 = 카드를 고르고 피날레가 시작될 때 (enemyAnim.js)
   playRoundFinale(state.si, {
     preview: false,
     onComplete: () => {
@@ -496,6 +504,7 @@ export function pick(id) {
         return;
       }
       state.si++;
+      state.enemyEnterNext = true; // 같은 스테이지의 다음 라운드로 이어짐: 적 모션 enter(일어서기)를 재생
       startBattle();
     }
   }, uiCallbacks);
@@ -505,6 +514,11 @@ export function startBattle() {
   stopLoopPreview(); // 루프 확인 재생 중이면 끔
   state.patCache = {}; // 적 공격 패턴(무작위 위치)은 전투마다 새로
   state.dblStash = null; // 더블 타임 구간 동안 기억해 둔 패
+  state.enemyDown = null; // 적 모션 초기화
+  state.enemyEnter = performance.now(); // 적 모션: 라운드 시작 동작 (보스 = 매번 달려와 변신, rocker90 = enemyEnterChain일 때만 일어서기)
+  state.enemyEnterChain = !!state.enemyEnterNext; // 피날레에서 바로 이어진 라운드인가
+  state.enemyEnterNext = false;
+  state.enemyFx = null;
   state.dblPending = null; // 더블 타임 첫 박에 예고한 헛박 자리 (그 칸이 하얗게 점멸, pxui.js)
   state.jumpEnd = null; // 아이템 '간주 점프' 자동 연주가 끝나는 시각 (main.js)
   state.lastH = -1; // 마지막으로 처리한 반 박 번호 (main.js)
