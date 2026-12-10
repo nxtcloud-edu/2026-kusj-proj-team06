@@ -1,10 +1,15 @@
 import { $, C, PEN, START_DECK } from '../config.js';
 import { state } from '../state.js';
+import { cardSprite } from '../stage/card.js';
 
 /* 내 덱 보기: 화면 오른쪽 위 버튼 + 전용 창 (#deckov).
+   검은 반투명 배경 위에 플레이어 카드(공격·스킬)만 5열로 정렬해 보여 준다. 헛박·방해 카드는 카드 목록에서 뺀다.
+   같은 카드는 한 장만 그리고 오른쪽 위에 장수(×N)를 붙인다. 전투 중에는 카드 아래에 패·덱·버림 장수를 적는다.
    보상·패배·미구현 창(#ov)과 따로 떠서 그 내용을 덮어쓰지 않는다. 전투는 멈추지 않는다. */
 
 const ORDER = ['dagger', 'slash', 'stab', 'focus', 'noise', 'dis', 'bomb'];
+const isPlayerCard = id => !!C[id] && !(C[id].a || []).includes('적');
+const CW = 220, CH = 308; // 카드 그림 크기 (5:7). 실제 표시 크기는 CSS가 맞춘다
 
 function piles() {
   return {
@@ -22,15 +27,25 @@ function totalCards() {
   return p.hand.length + p.stash.length + p.deck.length + p.discard.length;
 }
 
-export const isDeckOpen = () => $('deckov').classList.contains('show');
+export const isDeckOpen = () => { const c = $('deckov').classList; return c.contains('show') && !c.contains('closing'); };
 
+let closeTimer = 0;
+
+/* 열 때 화면 위에서 아래로 내려오고, 닫을 때 위로 올라간다 (css의 dkdrop / dkrise) */
 export function openDeck() {
-  renderDeck();
-  $('deckov').classList.add('show');
+  clearTimeout(closeTimer);
+  const el = $('deckov');
+  el.classList.remove('show', 'closing');
+  renderDeck(true);
+  void el.offsetWidth; // 애니메이션을 처음부터 다시 시작
+  el.classList.add('show');
 }
 
 export function closeDeck() {
-  $('deckov').classList.remove('show');
+  const el = $('deckov');
+  if (!isDeckOpen()) return;
+  el.classList.add('closing');
+  closeTimer = setTimeout(() => el.classList.remove('show', 'closing'), 240);
 }
 
 export function toggleDeck() {
@@ -38,47 +53,51 @@ export function toggleDeck() {
   else openDeck();
 }
 
-function row(id, n, cells, cls) {
-  const d = C[id];
-  return '<tr class="' + cls + '"><td><b>' + d.n + '</b><br><small>' + d.t + '</small></td>' +
-    '<td class="num tot">' + n + '</td>' + cells.map(v => '<td class="num">' + (v || '·') + '</td>').join('') + '</tr>';
+/* 카드 한 장: 게임 카드와 같은 도트 디자인(stage/card.js)을 그대로 쓴다 */
+function cardEl(id, n, where, delay) {
+  const k = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  const spr = cardSprite(id, CW, CH, { k });
+  const cv = document.createElement('canvas');
+  cv.width = spr.width; cv.height = spr.height;
+  cv.getContext('2d').drawImage(spr, 0, 0);
+  const item = document.createElement('div');
+  item.className = 'dk-item';
+  const card = document.createElement('div');
+  card.className = 'dk-card';
+  card.style.animationDelay = delay + 'ms';
+  card.appendChild(cv);
+  if (n > 1) {
+    const b = document.createElement('div');
+    b.className = 'dk-n';
+    b.textContent = '×' + n;
+    card.appendChild(b);
+  }
+  item.appendChild(card);
+  if (where) {
+    const w = document.createElement('div');
+    w.className = 'dk-where';
+    w.innerHTML = where;
+    item.appendChild(w);
+  }
+  return item;
 }
 
-export function renderDeck() {
+export function renderDeck(anim) {
   const box = $('deckov').firstElementChild;
   const total = totalCards();
-  let h;
-  if (!total) {
-    // 런 시작 전: 시작 덱 구성을 보여 준다
-    const ids = ORDER.filter(id => START_DECK[id]);
-    const sum = ids.reduce((a, id) => a + START_DECK[id], 0);
-    h = '<h2>내 덱 <small class="mut">· 시작 덱 ' + sum + '장</small></h2>' +
-      '<p class="mut">아직 전투를 시작하지 않았어요. 스테이지에 들어가면 이 덱으로 시작합니다.</p>' +
-      '<table class="dk"><thead><tr><th>카드</th><th class="num">장수</th></tr></thead><tbody>' +
-      ids.map(id => '<tr><td><b>' + C[id].n + '</b><br><small>' + C[id].t + '</small></td><td class="num tot">' + START_DECK[id] + '</td></tr>').join('') +
-      '</tbody></table>';
-  } else {
-    const p = piles();
-    const all = [...p.hand, ...p.stash, ...p.deck, ...p.discard];
-    const ids = ORDER.filter(id => count(all, id) > 0);
-    const usableN = all.filter(c => c !== 'noise' && !PEN(c)).length;
-    h = '<h2>내 덱 <small class="mut">· 총 ' + total + '장 (쓸 수 있는 카드 ' + usableN + '장)</small></h2>' +
-      '<table class="dk"><thead><tr><th>카드</th><th class="num">전체</th><th class="num">패</th>' +
-      (p.stash.length ? '<th class="num">보관</th>' : '') + '<th class="num">덱</th><th class="num">버림</th></tr></thead><tbody>' +
-      ids.map(id => {
-        const cells = [count(p.hand, id)];
-        if (p.stash.length) cells.push(count(p.stash, id));
-        cells.push(count(p.deck, id), count(p.discard, id));
-        return row(id, count(all, id), cells, (id === 'noise' || PEN(id)) ? 'pen' : '');
-      }).join('') +
-      '</tbody><tfoot><tr><td>합계</td><td class="num tot">' + total + '</td><td class="num">' + p.hand.length + '</td>' +
-      (p.stash.length ? '<td class="num">' + p.stash.length + '</td>' : '') +
-      '<td class="num">' + p.deck.length + '</td><td class="num">' + p.discard.length + '</td></tr></tfoot></table>' +
-      '<p class="mut">패 = 지금 손에 든 카드' + (p.stash.length ? ', 보관 = 적 차례 동안 보관 중인 패' : '') +
-      ', 덱 = 아직 뽑지 않은 카드(순서는 비공개), 버림 = 사용한 카드. 헛박·방해 카드는 주황색입니다.</p>';
-  }
-  box.innerHTML = h + '<div style="text-align:right;margin-top:10px"><button type="button" id="deckclose">닫기 (Esc)</button></div>';
+  const p = piles();
+  const battle = total > 0;
+  // 런 시작 전에는 시작 덱 구성, 전투 중에는 실제 덱 상태
+  const all = battle ? [...p.hand, ...p.stash, ...p.deck, ...p.discard] : ORDER.flatMap(id => Array(START_DECK[id] || 0).fill(id));
+  const ids = ORDER.filter(id => isPlayerCard(id) && count(all, id) > 0);
+
+  box.innerHTML = '<div class="dk-top"><h2>내 덱</h2>' +
+    '<button type="button" id="deckclose">닫기 (Esc)</button></div>' +
+    '<div class="dk-grid' + (anim ? ' dk-anim' : '') + '" id="dkgrid"></div>';
   $('deckclose').onclick = closeDeck;
+
+  const grid = $('dkgrid');
+  ids.forEach((id, i) => grid.appendChild(cardEl(id, count(all, id), '', i * 40)));
 }
 
 /* render()마다 호출: 버튼의 장수 표시와 열린 창 내용을 갱신 */
@@ -86,7 +105,7 @@ export function updateDeckUI() {
   const n = totalCards();
   const el = $('deckcnt');
   if (el) el.textContent = n ? n + '장' : '';
-  if (isDeckOpen()) renderDeck();
+  if (isDeckOpen()) renderDeck(false);
 }
 
 export function initDeckUI() {

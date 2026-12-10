@@ -57,19 +57,22 @@ function build(box) {
   if (!b.width) return;
   const cvs = $('pxui');
   const W = Math.ceil(b.width + 2 * M), H = Math.ceil(b.height + 2 * M);
-  cvs.width = W; cvs.height = H;
+  const K = Math.min(3, Math.max(1, window.devicePixelRatio || 1)); // 고해상도 화면에서 흐려지지 않게 배율만큼 크게 그린다
+  cvs.width = Math.round(W * K); cvs.height = Math.round(H * K);
   // 박스 테두리(3px) 기준으로 캔버스를 박스보다 M만큼 크게 겹쳐 둔다
   cvs.style.cssText = 'left:' + (-M - 3) + 'px;top:' + (-M - 3) + 'px;width:' + W + 'px;height:' + H + 'px';
   const S = document.createElement('canvas');
-  S.width = W; S.height = H;
+  S.width = cvs.width; S.height = cvs.height;
   const g = S.getContext('2d');
+  g.scale(K, K);
+  g.imageSmoothingEnabled = false;
   const R = el => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left - b.left + M), y: Math.round(r.top - b.top + M), w: Math.round(r.width), h: Math.round(r.height) }; };
   const cs = getComputedStyle($('room') || document.documentElement), v = n => cs.getPropertyValue(n).trim() || '#888';
   const c = { cy: v('--cy'), warn: v('--warn'), hot: v('--hot'), line: v('--line'), mut: v('--mut'), card: v('--card'), bg: v('--bg'), ink: v('--ink'), nz: v('--nz'), turn: getComputedStyle(box).getPropertyValue('--turn').trim() || '#f33' };
   const B = R(box), hpEl = box.querySelector('.pb-hp'), meter = $('meter');
   const hp = hpEl ? R(hpEl) : null, mt = meter && meter.style.display !== 'none' ? R(meter) : null;
   const cards = [...document.querySelectorAll('#hand .sl')];
-  UI = { W, H, cv: cvs.getContext('2d'), S, B, mt, c, cards: cards.map(R) };
+  UI = { W, H, K, cv: cvs.getContext('2d'), S, B, mt, c, cards: cards.map(R) };
   // 틀
   pbox(g, B.x, B.y, B.w, B.h, null, c.turn, 4);
   pbox(g, B.x + 2, B.y + 2, B.w - 4, B.h - 4, ra(c.card, 0.45), c.line, 2);
@@ -98,7 +101,7 @@ function build(box) {
     // 카드 디자인 = tools/card_layout_demon.html 시안 (stage/card.js). 카드 종류는 DOM의 data-c
     const id = el.dataset.c;
     if (spot) { g.globalAlpha = 0.55; pbox(g, r.x - 3, r.y - 3, r.w + 6, r.h + 6, null, c.cy, 3); g.globalAlpha = 1; }
-    g.drawImage(cardSprite(id, r.w, r.h, spot ? { edge: c.cy } : {}), r.x, r.y);
+    g.drawImage(cardSprite(id, r.w, r.h, spot ? { edge: c.cy, k: K } : { k: K }), r.x, r.y, r.w, r.h);
     // 숫자 키 표시 (그림 자리 왼쪽 위)
     const kw = 16, kh = 18, kx = r.x + Math.max(6, Math.round(r.w * 0.09)), ky = r.y + Math.max(6, Math.round(r.w * 0.09));
     pbox(g, kx, ky, kw, kh, 'rgba(0,0,0,.75)', spot ? c.cy : '#ffd27a', 2);
@@ -112,8 +115,11 @@ export function drawPxUI() {
   const s = signature(box);
   if (s !== sig) { sig = s; build(box); }
   if (!UI) return;
-  const { W, H, cv, S, B, mt: m, c } = UI;
-  cv.clearRect(0, 0, W, H);
+  const { W, H, K, cv, S, B, mt: m, c } = UI;
+  cv.setTransform(1, 0, 0, 1, 0, 0);
+  cv.clearRect(0, 0, S.width, S.height);
+  cv.setTransform(K, 0, 0, K, 0, 0);
+  cv.imageSmoothingEnabled = false;
   // 박자 링 (도트 단계로 줄어듦): --beat 0 → 1 (박 순간 1), main.js의 ringTo가 넣는다
   const beatV = parseFloat(box.style.getPropertyValue('--beat')) || 0, beat = Math.floor(beatV * 6) / 6;
   const e = Math.round((1 - beat) * 16) + 3, rx = B.x - e, ry = B.y - e, rw = B.w + 2 * e, rh = B.h + 2 * e;
@@ -121,7 +127,7 @@ export function drawPxUI() {
   cv.fillStyle = c.turn;
   for (const [x, y, w, h] of [[rx + 3, ry, rw - 6, 3], [rx + 3, ry + rh - 3, rw - 6, 3], [rx, ry + 3, 3, rh - 6], [rx + rw - 3, ry + 3, 3, rh - 6], [rx + 1, ry + 1, 2, 2], [rx + rw - 3, ry + 1, 2, 2], [rx + 1, ry + rh - 3, 2, 2], [rx + rw - 3, ry + rh - 3, 2, 2]]) cv.fillRect(x, y, w, h);
   cv.globalAlpha = 1;
-  cv.drawImage(S, 0, 0);
+  cv.drawImage(S, 0, 0, W, H);
   // 더블 타임 첫 박 예고: 헛박이 들어올 칸이 하얗게 점멸 (battle.js의 dblPending)
   const wi = state.dblPending, wr = wi != null && wi >= 0 && !state.hand[wi] && UI.cards ? UI.cards[wi] : null; // 이미 찬 칸은 점멸하지 않음
   if (wr) {

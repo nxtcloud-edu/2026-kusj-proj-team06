@@ -42,13 +42,16 @@ function art(g, x0, y0, cw, kind, glow, d = {}) {
 const cache = new Map();
 /* id 카드를 w×h 크기 캔버스로 (캐시). opt.edge = 테두리 색 강제(강조 카드 등) */
 export function cardSprite(id, w, h, opt = {}) {
-  const key = id + '|' + w + '|' + h + '|' + (opt.edge || '');
+  const k = opt.k || 1; // 화면 배율(devicePixelRatio): 캔버스는 w*k, 그림은 w×h 기준 좌표
+  const key = id + '|' + w + '|' + h + '|' + k + '|' + (opt.edge || '');
   let cv = cache.get(key);
   if (cv) return cv;
   const d = C[id] || { n: id, t: '', a: [], ic: 'miss', glow: [90, 30, 150] };
   cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
   const g = cv.getContext('2d');
+  g.scale(cv.width / w, cv.height / h);
+  g.imageSmoothingEnabled = false; // 도트 글자 스프라이트는 확대해도 네모 도트 그대로
   const s = w / 260, S = v => Math.round(v * s);
   const enemy = (d.a || []).includes('적');
   // 색: 카드 데이터의 edge(테두리) / fill(바탕) / line(안쪽 선) / ink(이름)가 있으면 그것, 없으면 적 카드 보라·그 밖 빨강
@@ -87,12 +90,12 @@ export function cardSprite(id, w, h, opt = {}) {
   pf(g, LN, tx, ty, tw, 2);
   ty += Math.max(4, S(8));
   const fsN = Math.max(10, S(16)), fsT = Math.max(9, S(13)), lhT = Math.max(11, S(18));
-  pxText(g, d.n, tx, ty, fsN, ink, { bold: 1, w: tw });
+  pxText(g, d.n, tx, ty, fsN, ink, { bold: 1, w: tw, smooth: 1 });
   ty += fsN + Math.max(3, S(6));
   pf(g, E, tx, ty, Math.min(tw, Math.ceil(measure(d.n, fsN, 1)) + 4), 2); // 이름 밑줄
   ty += Math.max(4, S(10));
   const lines = Math.max(1, Math.floor((by + bh - Math.max(4, S(8)) - ty) / lhT));
-  pxText(g, d.t, tx, ty, fsT, '#f0d8d0', { w: tw, lines, lh: lhT });
+  pxText(g, d.t, tx, ty, fsT, '#f0d8d0', { w: tw, lines, lh: lhT, smooth: 1 });
   if (cache.size > 120) cache.clear();
   cache.set(key, cv);
   return cv;

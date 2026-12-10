@@ -210,6 +210,19 @@ function hereMsg() {
   msg(nodeLabel(P) + (P.impl ? ' · Space로 입장' : ' · 미구현 (Space로 통과)') + (bk ? ' · ' + KEY_SYM[bk] + ' 되돌아가기' : '') + ' · 클리어해야 다음 칸으로 갈 수 있어요');
 }
 
+/* ===== 캐릭터 위 입력 안내 (indicator/*.png) =====
+   갈 수 있는 길 방향의 화살표 키 + (이 칸에 입장·통과할 수 있으면) Space 키를 머리 위에 띄운다.
+   걷는 동안에는 숨기고(.pc.walking), 도착해 buildMap이 다시 그리면 새 위치의 안내가 나타난다 */
+const IND_ORDER = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+const IND_IMG = { ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right' };
+function indicatorHtml(P) {
+  const dirs = moveTargets().map(t => dirOf(P, t));
+  const keys = IND_ORDER.filter(k => dirs.includes(k)).map(k => IND_IMG[k]);
+  if (P.t !== 'start' && !state.MV[P.id]) keys.push('space'); // 아직 클리어하지 않은 칸 = Space로 입장
+  if (!keys.length) return '';
+  return '<div class="ind" aria-hidden="true">' + keys.map(k => '<img class="k-' + k + '" src="indicator/key_' + k + '.png" alt="">').join('') + '</div>';
+}
+
 export function buildMap() {
   const P = MI(state.MP);
   const targets = moveTargets().map(n => n.id);
@@ -226,7 +239,7 @@ export function buildMap() {
     return '<div class="' + cl + '" style="left:' + px(n.id) + '%;top:' + py(n.id) + '%" aria-label="' + nodeLabel(n) + '"><i>' + MT[n.t].i + '</i></div>'; // 이름표 글자는 표시하지 않음 (aria-label만)
   }).join('');
 
-  const pc = '<div id="mpc" class="pc" style="left:' + px(P.id) + '%;top:' + py(P.id) + '%" aria-label="플레이어 (세 명의 무리)"><canvas width="' + PARTY_W + '" height="' + PARTY_H + '"></canvas></div>';
+  const pc = '<div id="mpc" class="pc" style="left:' + px(P.id) + '%;top:' + py(P.id) + '%" aria-label="플레이어 (세 명의 무리)">' + indicatorHtml(P) + '<canvas width="' + PARTY_W + '" height="' + PARTY_H + '"></canvas></div>';
   $('mapc').innerHTML = bl + nd + pc;
   // 배경(mapArt.js): 지형 canvas(맨 뒤), 구름·안개·불씨·반딧불(건물 앞, 캐릭터 뒤), 앞쪽 소나무(맨 앞). 한 번 만든 요소를 다시 끼워 넣음
   const A = mapArt();
@@ -273,6 +286,7 @@ function pickTarget(key) {
 function moveTo(n) {
   const from = MI(state.MP);
   moving = true;
+  if ($('mpc')) $('mpc').classList.add('walking'); // 걷는 동안 입력 안내 숨김
   if (from.id !== n.id) stopNodeAmbience(); // 건물 칸을 떠나면 그 음악은 서서히 꺼짐
   state.MP = n.id;
   const a = lenOf(from.id), b = lenOf(n.id), dur = moveMs(Math.abs(b - a)), t0 = performance.now();
@@ -338,6 +352,7 @@ const ENTER_ZOOM = 0.3; // 사용자가 직접 정한 값 (아주 작게 = camAt
 async function enterStage(id, bootFn) {
   if (moving) return;
   moving = true;
+  if ($('mpc')) $('mpc').classList.add('walking');
   stopNodeAmbience();
   stopMapBgm();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

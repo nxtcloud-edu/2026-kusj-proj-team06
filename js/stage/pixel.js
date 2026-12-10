@@ -38,10 +38,10 @@ export function textSprite(str, fs, col, o = {}) {
   t.width = mw + 4; t.height = lh * L.length + 4;
   c.font = f; c.textBaseline = 'top'; c.fillStyle = '#fff';
   L.forEach((q, i) => c.fillText(q, o.center ? (mw - c.measureText(q).width) / 2 + 1 : 1, i * lh + 1));
-  const d = c.getImageData(0, 0, t.width, t.height).data;
   const out = document.createElement('canvas');
   out.width = t.width + 2; out.height = t.height + 2;
   const g = out.getContext('2d');
+  const d = c.getImageData(0, 0, t.width, t.height).data;
   const P = o.o4 ? [[-1, 0, o.sh], [1, 0, o.sh], [0, -1, o.sh], [0, 1, o.sh], [0, 0, col]] : o.sh ? [[1, 1, o.sh], [0, 0, col]] : [[0, 0, col]];
   for (const [ox, oy, k] of P) {
     g.fillStyle = k;
@@ -54,6 +54,21 @@ export function textSprite(str, fs, col, o = {}) {
 }
 /* 도트 글자 찍기. 돌려주는 값 = 실제 줄 수 */
 export function pxText(g, str, x, y, fs, col, o = {}) {
+  if (o.smooth) { // 도트 필터 없이 캔버스에 직접 그린다 (캔버스 변환 배율만큼 선명)
+    const mw = o.w || 160, lh = o.lh || fs + 3, ml = o.lines || 1;
+    g.save();
+    g.font = (o.bold ? '700 ' : '') + fs + 'px ' + PXF; g.textBaseline = 'top'; g.fillStyle = col;
+    const L = [];
+    let cur = '';
+    for (const ch of String(str)) {
+      if (cur && g.measureText(cur + ch).width > mw) { L.push(cur); cur = ch; } else cur += ch;
+    }
+    L.push(cur);
+    if (L.length > ml) { L.length = ml; L[ml - 1] = L[ml - 1].slice(0, -1) + '…'; }
+    L.forEach((q, i) => g.fillText(q, x + (o.center ? (mw - g.measureText(q).width) / 2 : 0), y + i * lh));
+    g.restore();
+    return L.length;
+  }
   const s = textSprite(str, fs, col, o);
   g.drawImage(s.cv, x - 1, y - 1);
   return s.lines;
