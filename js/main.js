@@ -15,6 +15,7 @@ import { enemyAnimFrame } from './stage/enemyAnim.js';
 import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
 import { tutorialKey } from './ui/tutorial.js';
 import { rewardKey } from './ui/reward.js';
+import { leaderboardKey, openLeaderboard } from './ui/leaderboard.js';
 
 /* 박자 링: s = 2(다음 박까지 한 박 남음) → 1(박 순간). 화면에서는 플레이 박스 테두리가 이 역할을 한다
    (--beat = 2 − s: 0이면 바깥 테두리가 멀리, 1이면 박스 테두리와 겹침). 숨겨 둔 #apr에도 그대로 적용 */
@@ -389,6 +390,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === 'Escape') t.blur();
     return;
   }
+  if (leaderboardKey(e)) return; // 리더보드·기록 저장 창: Esc로 닫고 다른 키는 막음 (닉네임 칸 입력은 위에서 통과)
   if (titleKey(e)) return; // 타이틀: ↑↓로 버튼 이동
   if (rewardKey(e)) return; // 보상 카드 화면: 1~3으로 고르고 다른 키는 막음
   if (tutorialKey(e)) return; // 튜토리얼 중: 키 입력 막음 (덱 창 Esc만 통과)
@@ -444,6 +446,10 @@ addEventListener('change', e => {
 });
 
 $('tplay').onclick = () => unimpl('플레이 모드');
+$('tlb').onclick = e => {
+  e.currentTarget.blur();
+  openLeaderboard();
+};
 $('tdev').onclick = () => {
   stopTitleBgm(); // 타이틀 BGM은 맵으로 가면 서서히 끔
   $('title').classList.add('hide');

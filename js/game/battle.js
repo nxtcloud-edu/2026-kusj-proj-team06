@@ -7,6 +7,7 @@ import { jd, pop, ov, render, buildTrack, setMus, rsHtml, paintTrack } from '../
 import { irisClose, irisOpen, wait } from '../ui/iris.js';
 import { startTutorial } from '../ui/tutorial.js';
 import { showReward, hideReward } from '../ui/reward.js';
+import { ensureRun, noteJudge, noteStageClear, promptRecord } from '../ui/leaderboard.js';
 
 const uiCallbacks = { jd, pop, ov, render, setMus };
 
@@ -126,6 +127,7 @@ export function play(n, perf, se, g, isAccent) {
   else if (!PEN(id)) state.combo += (isAccent && perf) ? 2 : 1;
   // 레이어 유예 갱신: 이 타격의 콤보로 켜질 수 있는 레이어의 마지막 지지 박을 n으로
   if (g !== 'b') TH.forEach((th, k) => { if (state.combo >= th) state.layerSup[k] = n; });
+  noteJudge(perf); // 리더보드: Perfect 수·최대 콤보 (js/ui/leaderboard.js)
 
   state.last = id;
   stacks(perf, g);
@@ -447,7 +449,8 @@ export function over() {
   stopPreview(false, uiCallbacks);
   stopStemsAt(state.ctx ? state.ctx.currentTime : 0, 0.15);
   render();
-  ov('<h2>패가 가득 찼습니다</h2><p>' + stageLabel() + ' · ' + S[state.si].n + '에서 패배했어요. 헛박 카드가 11장째 들어갈 자리가 없습니다.</p><button onclick="newGame()">다시 시작</button> <button onclick="toMap()" style="margin-left:8px">맵으로</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>');
+  ov('<h2>패가 가득 찼습니다</h2><p>' + stageLabel() + ' · ' + S[state.si].n + '에서 패배했어요. 헛박 카드가 11장째 들어갈 자리가 없습니다.</p><button onclick="newGame()">다시 시작</button> <button onclick="toMap()" style="margin-left:8px">맵으로</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>' + '<div style="margin-top:8px"><button onclick="openLeaderboard()">🏆 리더보드</button></div>');
+  promptRecord(false); // 리더보드: 게임 오버 기록 (닉네임 입력)
 }
 
 export function win() {
@@ -495,11 +498,13 @@ export function pick(id) {
         state.mode = 'idle';
         render();
         state.MV[CUR.node] = 1;
+        noteStageClear(CUR.node); // 리더보드: 이 런에서 클리어한 스테이지
         state.MC = CUR.node;
         state.MP = CUR.node;
         ov((CUR.boss
           ? '<h2>☠ 보스 격파! 런 클리어</h2><p>' + S[state.si].e + '을(를) 쓰러뜨리고 런을 클리어했습니다.</p>'
-          : '<h2>스테이지 ' + CUR.no + ' 클리어!</h2><p>' + CUR.name + ' 스테이지의 모든 라운드를 클리어했습니다.</p>') + '<button onclick="toMap()">맵으로</button> <button onclick="newGame()" style="margin-left:8px">다시 하기</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>');
+          : '<h2>스테이지 ' + CUR.no + ' 클리어!</h2><p>' + CUR.name + ' 스테이지의 모든 라운드를 클리어했습니다.</p>') + '<button onclick="toMap()">맵으로</button> <button onclick="newGame()" style="margin-left:8px">다시 하기</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>' + (CUR.boss ? '<div style="margin-top:8px"><button onclick="openLeaderboard()">🏆 리더보드</button></div>' : ''));
+        if (CUR.boss) promptRecord(true); // 리더보드: 올클리어 기록 (닉네임 입력)
         return;
       }
       state.si++;
@@ -519,6 +524,7 @@ export function pick(id) {
 export function startBattle() {
   stopLoopPreview(); // 루프 확인 재생 중이면 끔
   hideReward(); // 보상 카드 화면이 열려 있었으면 닫음
+  ensureRun(); // 리더보드: 런 기록이 없으면 새 런 시작
   state.patCache = {}; // 적 공격 패턴(무작위 위치)은 전투마다 새로
   state.dblStash = null; // 더블 타임 구간 동안 기억해 둔 패
   state.enemyDown = null; // 적 모션 초기화

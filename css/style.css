@@ -590,3 +590,30 @@ body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
 #deckbtn:focus-visible{outline:3px solid #4fd1ef;outline-offset:4px}
 #deckbtn #deckcnt{position:absolute;right:-4px;bottom:-4px;padding:0 5px;border:2px solid #000;border-radius:4px;background:#d6336c;color:#fff;font-size:12px;font-weight:800;line-height:16px}
 #deckbtn #deckcnt:empty{display:none}
+/* ===== 리더보드 (js/ui/leaderboard.js): #lbov = 기록 저장(닉네임) 창 / 리더보드 표. 모든 창 위 (z 55) ===== */
+#lbov{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#lbov.show{display:flex;animation:rwFade .2s ease-out}
+#lbov .lb-box{width:min(680px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px 20px;border:3px solid #ffd27a;border-radius:10px;background:#14121f;color:#f3f0ff;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#lbov h2{margin:0 0 12px;text-align:center;font-size:24px;color:#ffd27a;letter-spacing:.04em}
+#lbov .lb-sum{display:grid;gap:6px;margin:0 auto 14px;max-width:420px}
+#lbov .lb-sum>div{display:grid;grid-template-columns:1fr auto 90px;gap:10px;align-items:baseline;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.06)}
+#lbov .lb-sum span{color:#b9b4d8;font-size:13px}
+#lbov .lb-sum b{font-size:16px}
+#lbov .lb-sum i{font-style:normal;text-align:right;color:#8fe3a8;font-variant-numeric:tabular-nums}
+#lbov .lb-sum .lb-total{grid-template-columns:1fr auto;background:rgba(255,210,122,.14)}
+#lbov .lb-sum .lb-total b{font-size:22px;color:#ffd27a;font-variant-numeric:tabular-nums}
+#lbov .lb-name{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:700}
+#lbov .lb-name input{width:180px;padding:6px 10px;font-size:16px;border:2px solid #ffd27a;border-radius:6px;background:#0b0a14;color:#fff}
+#lbov .lb-btns{display:flex;gap:8px;justify-content:center;margin-top:14px}
+#lbov .lb-tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#lbov .lb-tbl th{padding:6px 8px;border-bottom:2px solid #ffd27a;color:#ffd27a;font-size:12px;text-align:center;white-space:nowrap}
+#lbov .lb-tbl td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:center;white-space:nowrap}
+#lbov .lb-tbl td.nm{text-align:left;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+#lbov .lb-tbl td.rk{font-weight:800;color:#ffd27a}
+#lbov .lb-tbl td.sc{font-weight:800;text-align:right}
+#lbov .lb-tbl tr.me td{background:rgba(255,210,122,.2)}
+#lbov .lb-empty,#lbov .lb-out{color:#b9b4d8;text-align:center}
+#lbov .lb-out{margin:10px 0 0;font-size:13px}
+/* 타이틀 화면의 리더보드 버튼 (오른쪽 위). 컷신·입력 대기 중에는 숨김 */
+#title .tlb-btn{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:5;padding:6px 12px;font-size:14px;font-weight:800;border:2px solid #ffd27a;border-radius:6px;background:rgba(0,0,0,.65);color:#ffd27a;cursor:pointer}
+#title.intro .tlb-btn,#title.waiting .tlb-btn{display:none}
