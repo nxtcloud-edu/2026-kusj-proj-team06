@@ -4,6 +4,9 @@ import { drum, playCrunch, missTick } from '../audio/sfx.js';
 import { clearFinTimers, stopPreview, stopFinaleAudio, stopStemsAt, startRoundStems, playRoundFinale, stopLoopPreview } from '../audio/stem.js';
 import { timing, firstSerialAfter, noteStepStart, chartOccurrences, doubleStateOf } from './timing.js';
 import { jd, pop, ov, render, buildTrack, setMus, rsHtml, paintTrack } from '../ui/render.js';
+import { irisClose, irisOpen, wait } from '../ui/iris.js';
+import { startTutorial } from '../ui/tutorial.js';
+import { showReward, hideReward } from '../ui/reward.js';
 
 const uiCallbacks = { jd, pop, ov, render, setMus };
 
@@ -477,13 +480,9 @@ export function win() {
   state.sel = null;
   render();
 
+  // 보상 카드 선택 화면: 투명도 있는 검은 배경 + "카드를 고르세요" + 무작위 카드 3장 (js/ui/reward.js). 고르면 pick(id) → 피날레
   const r = shuffle(POOL).slice(0, 3);
-  const nextDesc = state.si === S.length - 1
-    ? '보상 카드를 고르면 <b>' + S[state.si].n.split(':')[0] + ' 피날레</b>와 함께 적이 쓰러지며 스테이지를 클리어합니다.'
-    : '보상 카드를 고르면 <b>' + S[state.si].n.split(':')[0] + '의 피날레</b>가 울리며 적이 쓰러진 뒤 다음 라운드로 이어집니다.';
-  setTimeout(() => {
-    ov('<h2>💥 콰직! ' + S[state.si].e + ' 치명타</h2><p>음악이 멈췄습니다. ' + nextDesc + '</p><div class="rw">' + r.map(id => '<button onclick="pick(\'' + id + '\')"><b>' + C[id].n + '</b><br>' + C[id].t + '<br><small>' + C[id].x + '</small></button>').join('') + '</div>');
-  }, 360);
+  setTimeout(() => { if (state.mode === 'muted') showReward(r, pick); }, 360); // 그사이 라운드가 바뀌었으면 띄우지 않음
 }
 
 export function pick(id) {
@@ -505,6 +504,13 @@ export function pick(id) {
       }
       state.si++;
       state.enemyEnterNext = true; // 같은 스테이지의 다음 라운드로 이어짐: 적 모션 enter(일어서기)를 재생
+      // 스테이지 1·2: 라운드 1 → 2 사이에 아이리스 아웃(적 중심으로 닫힘) → 다음 라운드 시작 → 아이리스 인
+      if ((CUR.no === 1 || CUR.no === 2) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const an = $('enanim'), box = an && !an.hidden ? an : $('en'), r = box ? box.getBoundingClientRect() : null;
+        const x = r && r.width ? r.left + r.width / 2 : innerWidth / 2, y = r && r.height ? r.top + r.height / 2 : innerHeight / 2;
+        irisClose(x, y, 550).then(() => wait(150)).then(() => { startBattle(); irisOpen(x, y); });
+        return;
+      }
       startBattle();
     }
   }, uiCallbacks);
@@ -512,6 +518,7 @@ export function pick(id) {
 
 export function startBattle() {
   stopLoopPreview(); // 루프 확인 재생 중이면 끔
+  hideReward(); // 보상 카드 화면이 열려 있었으면 닫음
   state.patCache = {}; // 적 공격 패턴(무작위 위치)은 전투마다 새로
   state.dblStash = null; // 더블 타임 구간 동안 기억해 둔 패
   state.enemyDown = null; // 적 모션 초기화
@@ -597,6 +604,7 @@ export function startBattle() {
   jd(off ? '준비' : '라운드 시작', 'm');
   setMus(state.mlvl);
   render();
+  startTutorial(fireSlot); // 첫 전투: 스포트라이트 튜토리얼 (isTutorialDone이면 안 함, js/ui/tutorial.js)
 }
 
 /* 곡(라운드)마다 정한 플레이어 시작 박 (1부터, 시작 위치(1박)부터 센 박 번호). 패널 칸이 비어 있으면 null */

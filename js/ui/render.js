@@ -157,7 +157,7 @@ export function render() {
   else if (intro()) enTag.textContent = '무적';
   else enTag.textContent = '전투 중';
 
-  $('ename').textContent = s.e + (intro() ? ' (무적)' : state.mode === 'muted' ? ' (치명타!)' : state.mode === 'finale' ? ' (격파!)' : '');
+  $('ename').textContent = s.e; // 이름만 (무적·치명타·격파 같은 상태 글은 붙이지 않음)
   $('einfo').textContent = 'HP ' + state.hp + '/' + state.maxHp;
   updateHpBar();
   $('atk').textContent = (patternRound()

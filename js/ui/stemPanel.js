@@ -139,7 +139,9 @@ export function clearRoundChart(r) {
 async function fetchFile(url) {
   if (!url) return null;
   try {
-    const res = await fetch(url, { cache: 'no-cache' });
+    // cache: 'reload' = 브라우저 캐시를 쓰지 않고 항상 새로 받음. 'no-cache'는 서버에 '바뀌었나?'만 묻는데,
+    // 파일을 복사해 바꾸면 수정 시각이 원본 그대로(예전 시각)라 python http.server가 '안 바뀜(304)'으로 답해 예전 소리가 나왔다
+    const res = await fetch(url, { cache: 'reload' });
     return res.ok ? res : null;
   } catch (_) {
     return null;

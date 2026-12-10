@@ -13,6 +13,8 @@ import { setRoomTheme, roomFrame } from './stage/room.js';
 import { drawPxUI } from './stage/pxui.js';
 import { enemyAnimFrame } from './stage/enemyAnim.js';
 import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
+import { tutorialKey } from './ui/tutorial.js';
+import { rewardKey } from './ui/reward.js';
 
 /* 박자 링: s = 2(다음 박까지 한 박 남음) → 1(박 순간). 화면에서는 플레이 박스 테두리가 이 역할을 한다
    (--beat = 2 − s: 0이면 바깥 테두리가 멀리, 1이면 박스 테두리와 겹침). 숨겨 둔 #apr에도 그대로 적용 */
@@ -241,7 +243,7 @@ export function ensureAudio() {
     buildMix();
     state.timer = setInterval(schedTick, 25);
     requestAnimationFrame(loop);
-  } else if (state.ctx.state === 'suspended') {
+  } else if (state.ctx.state === 'suspended' && !state.tutPause) {
     // 타이틀에서 입력 전에 만들어져 멈춰 있던 컨텍스트를 사용자 입력 때 다시 켠다
     state.ctx.resume();
   }
@@ -388,6 +390,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (titleKey(e)) return; // 타이틀: ↑↓로 버튼 이동
+  if (rewardKey(e)) return; // 보상 카드 화면: 1~3으로 고르고 다른 키는 막음
+  if (tutorialKey(e)) return; // 튜토리얼 중: 키 입력 막음 (덱 창 Esc만 통과)
   // 덱 창이 열려 있으면: Esc로 닫기. 맵에서는 뒤의 캐릭터가 움직이지 않게 키를 막는다 (전투 입력은 그대로 받음)
   if (isDeckOpen()) {
     if (e.key === 'Escape') {
@@ -417,6 +421,21 @@ addEventListener('keydown', e => {
   if (slot >= 0 && state.mode === 'battle') {
     e.preventDefault();
     fireSlot(slot, e.timeStamp);
+  }
+});
+
+/* 마우스(터치) 클릭으로 카드 사용: 누른 칸의 숫자키와 똑같이 판정 (누르는 순간 pointerdown의 시각). 모든 스테이지.
+   카드 그림은 #pxui 캔버스(클릭을 받지 않음)에 그려지고 DOM 칸(#hand .sl)은 자리만 잡고 있으므로, 칸 위치로 몇 번째 칸인지 찾는다 */
+$('playbox').addEventListener('pointerdown', e => {
+  if (e.button !== 0 || state.mode !== 'battle' || jumpActive()) return;
+  const els = document.querySelectorAll('#hand .sl');
+  for (let i = 0; i < els.length; i++) {
+    const r = els[i].getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+      e.preventDefault();
+      fireSlot(i, e.timeStamp);
+      return;
+    }
   }
 });
 

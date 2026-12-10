@@ -539,3 +539,54 @@ body.pxui-on .rm-play>.pb-hp{visibility:visible;z-index:2}
 @keyframes hpLethalY{0%{background:#ff2a2a}50%{background:#ffd43b}}
 /* 모션 시트 적(.en.anim)은 마왕성 테마의 둥둥 뜨기(dkFloat)를 끈다 (달려 들어오기·변신이 흔들리지 않게) */
 .room.th-demon .en.anim:not(.defeating) .en-who{animation:none}
+/* 인게임 설명 글 숨김 (사용자 요청): 적 상태 태그(#entag: 전투 중·무적·빈사 등), 적 공격 패턴 설명(#atk), 천장 사이클 상태 배너(#phase: 준비·플레이어 n/8박·적 차례 등).
+   글은 render.js가 계속 채우므로 이 줄만 지우면 다시 보인다 */
+.room #phase,.room .en-tag,.room #atk{display:none!important}
+/* 적 이름 윤곽선 (보스전 = 마왕성 th-demon 제외): 검은 1.5px 테두리 8방향 */
+.room:not(.th-demon) #ename{color:#fff;text-shadow:-1.5px -1.5px 0 #000,0 -1.5px 0 #000,1.5px -1.5px 0 #000,1.5px 0 0 #000,1.5px 1.5px 0 #000,0 1.5px 0 #000,-1.5px 1.5px 0 #000,-1.5px 0 0 #000,0 2px 4px rgba(0,0,0,.6)}
+/* 전투 방을 화면 끝까지: #app 여백(8px 12px)과 방 둥근 모서리 사이로 페이지 배경(--bg, 보라)이 보이던 것을 없앰. 바깥은 검정 */
+html,body{background:#000}
+#app{padding:0}
+#app > .room{border-radius:0}
+/* ===== 첫 전투 스포트라이트 튜토리얼 (js/ui/tutorial.js) =====
+   #tut.on = 어두운 덮개(스포트라이트 구멍의 큰 그림자) + 펄스 테두리 + 1줄 배지, #tut.wait = 투명한 막만(입력 막기), 클래스 없음 = 숨김.
+   1단계(body.tut-1)에는 덱 버튼을 덮개 위로 올려 그것만 누를 수 있다. 2단계는 .tut-spot 자체가 적 카드 클릭 자리 */
+#tut{position:fixed;inset:0;z-index:40;display:none}
+#tut.on,#tut.wait{display:block}
+#tut .tut-block{position:absolute;inset:0}
+#tut .tut-spot{position:fixed;display:none;border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,0,0,.72);outline:3px solid #ffd43b;outline-offset:0;pointer-events:none;animation:tutPulse 1s ease-in-out infinite}
+#tut.on .tut-spot{display:block}
+#tut.on.click .tut-spot{pointer-events:auto;cursor:pointer}
+@keyframes tutPulse{0%,100%{outline-color:#ffd43b;outline-offset:0}50%{outline-color:#fff;outline-offset:5px}}
+#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:15px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
+#tut.on .tut-badge{display:block}
+#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:3px 10px;font-size:12px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
+body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
+/* 튜토리얼 패 안내(#tut.tip): 배지 아래에 넘기는 방법을 작게. 긴 문장은 화면 폭을 넘으면 줄바꿈 */
+#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box}
+#tut.tip .tut-badge{white-space:normal;text-align:center}
+#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:2px;font-size:12px;font-weight:600;opacity:.7}
+/* 튜토리얼: 적 카드를 기다리며 전투가 진행되는 동안(#tut.wait)은 클릭을 막지 않는다 (건너뛰기 버튼만 받음) */
+#tut.wait{pointer-events:none}
+#tut.wait #tutskip{pointer-events:auto}
+/* 카드 칸 클릭 사용 (main.js의 #playbox pointerdown): 손가락 표시 */
+.room .rm-play{cursor:pointer;touch-action:manipulation}
+/* ===== 보상 카드 선택 (js/ui/reward.js): 투명도 있는 검은 배경 + 제목 + 카드 3장 ===== */
+#reward{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3.5vh,34px);padding:20px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#reward.show{display:flex;animation:rwFade .25s ease-out}
+@keyframes rwFade{from{opacity:0}to{opacity:1}}
+#reward .rw-title{margin:0;color:#fff;font-size:clamp(22px,4.2vh,38px);font-weight:900;letter-spacing:.04em;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.8)}
+#reward .rw-cards{display:flex;gap:clamp(12px,3vw,40px);justify-content:center;align-items:flex-end}
+#reward .rw-card{position:relative;display:block;width:clamp(110px,min(22vw,30vh),220px);aspect-ratio:5/7;padding:0;margin:0;border:0;background:none;cursor:pointer;opacity:0;transform:translateY(18px);animation:rwPop .32s ease-out forwards;transition:transform .12s,filter .12s}
+#reward .rw-card canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#reward .rw-card:hover,#reward .rw-card:focus-visible{transform:translateY(-8px)!important;filter:drop-shadow(0 10px 18px rgba(255,210,122,.45));outline:none}
+#reward .rw-key{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);min-width:22px;padding:1px 6px;border:2px solid #ffd27a;border-radius:4px;background:rgba(0,0,0,.75);color:#ffd27a;font-size:13px;font-weight:800;line-height:1.3;text-align:center}
+@keyframes rwPop{to{opacity:1;transform:translateY(0)}}
+/* 내 덱 버튼 = 돌 도트 그림 (indicator/deck_button_stone_sheet.png: 48×36 칸 3개 = 기본 / hover / 눌림, indicator/deck_button_stone.html 시안).
+   글자 없이 그림만, 2배(96×72). 카드 장수(#deckcnt)는 오른쪽 아래 작은 배지 */
+#deckbtn{--s:2;width:calc(48px*var(--s));height:calc(36px*var(--s));padding:0;border:0;border-radius:0;box-shadow:none;background:url(../indicator/deck_button_stone_sheet.png) 0 0/calc(144px*var(--s)) calc(36px*var(--s)) no-repeat transparent;image-rendering:pixelated;image-rendering:crisp-edges;font-size:0;color:transparent;cursor:pointer}
+#deckbtn:hover{background-position:calc(-48px*var(--s)) 0}
+#deckbtn:active{background-position:calc(-96px*var(--s)) 0}
+#deckbtn:focus-visible{outline:3px solid #4fd1ef;outline-offset:4px}
+#deckbtn #deckcnt{position:absolute;right:-4px;bottom:-4px;padding:0 5px;border:2px solid #000;border-radius:4px;background:#d6336c;color:#fff;font-size:12px;font-weight:800;line-height:16px}
+#deckbtn #deckcnt:empty{display:none}
