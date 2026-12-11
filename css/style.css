@@ -617,3 +617,34 @@ body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
 /* 타이틀 화면의 리더보드 버튼 (오른쪽 위). 컷신·입력 대기 중에는 숨김 */
 #title .tlb-btn{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:5;padding:6px 12px;font-size:14px;font-weight:800;border:2px solid #ffd27a;border-radius:6px;background:rgba(0,0,0,.65);color:#ffd27a;cursor:pointer}
 #title.intro .tlb-btn,#title.waiting .tlb-btn{display:none}
+/* ===== 상점 내부 디자인 (indicator/ 시안: shop_preview.png 2560×1440, layout.json 좌표 = 도트 427×240 × 6배) =====
+   무대 16:9, 배경 indicator/shop_bg.png. 위치는 시안 픽셀 ÷ 2560(가로) / 1440(세로):
+   돗자리(아이템) 287,198 1236×1068 · 상인 1577,276 576×864 · 진행 화살표 1895,900 528×276 */
+#shop{background:#120c18}
+.sh-stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));aspect-ratio:16/9;background:url(../indicator/shop_bg.png) center/100% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges}
+.sh-items{left:11.21%;top:13.75%;width:48.28%;height:74.17%;padding:4cqh 3cqw 3.5cqh;border:0;border-radius:0;background:none;box-shadow:none}
+.sh-grid{gap:3.2cqh 2cqw}
+.sh-item{height:100%;width:auto;aspect-ratio:auto;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:#fff;gap:.9cqh;justify-content:flex-end;overflow:visible;transition:none}
+.sh-item.sel,.sh-item:hover{border:0;box-shadow:none;transform:none}
+.sh-item.sh-thing{border:0}
+.sh-art,.sh-tile{flex:none;height:calc(100% - 5cqh);width:auto;max-width:100%;aspect-ratio:5/7;display:block;transition:transform .12s,filter .12s;filter:drop-shadow(0 .8cqh 0 rgba(0,0,0,.35))}
+.sh-art canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.sh-item.sel .sh-art,.sh-item:hover .sh-art,.sh-item.sel .sh-tile,.sh-item:hover .sh-tile{transform:translateY(-1.4cqh);filter:drop-shadow(0 0 .9cqh #ffd27a) drop-shadow(0 1.4cqh 0 rgba(0,0,0,.3))}
+/* 아이템(간주 점프) 칸: 카드 모양 도트 판 */
+.sh-tile{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqh;padding:1.6cqh 1cqh;border:.6cqh solid #000;background:linear-gradient(#3a2d4d,#231a30);box-shadow:inset 0 0 0 .5cqh #7a5cff,inset 0 -1.2cqh 0 rgba(0,0,0,.35);text-align:center;font-size:max(10px,2.1cqh);line-height:1.25}
+.sh-tile .sh-ico{font-size:2.2em;line-height:1}
+.sh-tile b{color:#ffd27a;font-size:1.2em}
+.sh-tile em{font-style:normal;color:#d7d0f0}
+.sh-price{flex:0 0 auto;padding:.3cqh 1.2cqh;border:.4cqh solid #000;background:#3b2a1a;color:#ffd27a;font-size:max(10px,1.9cqh);font-weight:800;line-height:1.2;white-space:nowrap;box-shadow:0 .4cqh 0 rgba(0,0,0,.4)}
+.sh-item.sold{opacity:.5}
+/* 상인 대기 모션: 시트 4칸을 170ms씩 (steps) */
+.sh-merchant{left:61.6%;top:19.17%;width:22.5%;height:60%;overflow:hidden;pointer-events:none}
+.sh-mimg{width:400%;height:100%;background:url(../character/merchant_idle_sheet.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges;animation:shIdle .68s steps(4) infinite}
+@keyframes shIdle{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.sh-mimg{animation:none}}
+/* 진행하기 = 빨간 화살표 (글자 없음). 기본 / 선택·hover / 눌림 */
+.sh-go{left:74.02%;top:62.5%;width:20.625%;height:19.17%;padding:0;z-index:3;clip-path:none;background:url(../indicator/proceed_button_sheet.png) 0 0/300% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges;transition:none}
+.sh-go.sel,.sh-go:hover{filter:none;transform:none;background-position:50% 0}
+.sh-go:active{background-position:100% 0}
+/* 상점 안내 글(토스트): 도트 상점 톤 */
+#shtoast{border-radius:0;border:3px solid #000;background:#3b2a1a;color:#ffd27a;box-shadow:0 4px 0 rgba(0,0,0,.45)}

@@ -1,8 +1,12 @@
 import { $, C, POOL, ITEMS } from '../config.js';
 import { shuffle, state } from '../state.js';
+import { cardSprite } from '../stage/card.js';
 
-/* ===== 상점 화면 (상점 시안.png) =====
-   맵의 상점 칸에서 Space로 들어온다. 왼쪽 큰 상자 = 판매 아이템 여러 개(카드), 오른쪽 = 상인, 오른쪽 아래 화살표 = [진행하기](맵으로 나감).
+/* ===== 상점 화면 (indicator/ 시안: shop_preview.png · layout.json) =====
+   배경 = indicator/shop_bg.png (시안 그대로, 상인이 움직일 때 비치던 가장자리만 지운 사본). 그 위에
+   왼쪽 돗자리(layout.json mats) = 판매 아이템 3×2, 오른쪽 = 상인 대기 모션(character/merchant_idle_sheet.png, 4칸 170ms),
+   오른쪽 아래 빨간 화살표 = [진행하기](indicator/proceed_button_sheet.png 3칸 = 기본/선택·hover/눌림, 맵으로 나감).
+   카드 아이템은 게임 카드와 같은 도트 그림(stage/card.js), 아래에 가격표.
    첫 칸 '간주 점프'(ITEMS.jump)는 구매할 수 있다 (재화가 없어 지금은 무료, 들를 때마다 1개). 카드 구매는 미구현: 고르면 "구매는 아직 준비 중"이라고만 알린다.
    조작: ← → ↑ ↓ 로 아이템·진행하기 버튼 선택, Space / Enter로 실행 (마우스로 눌러도 됨) */
 const ITEM_COUNT = 6;   // 판매 아이템 수 (3 × 2)
@@ -22,13 +26,22 @@ export function openShop(done) {
   $('shgrid').innerHTML = items.map((id, i) => {
     if (id.startsWith('item:')) {
       const it = ITEMS[id.slice(5)];
-      return '<button type="button" class="sh-item sh-thing" data-i="' + i + '" aria-label="' + it.n + ' · ' + it.t + '">' +
-        '<span class="sh-ico">' + it.i + '</span><b>' + it.n + '</b><em>' + it.t + '</em><small>' + it.x + '</small><span class="sh-price">무료 (가격 미정)</span></button>';
+      return '<button type="button" class="sh-item sh-thing" data-i="' + i + '" aria-label="' + it.n + ' · ' + it.t + '" title="' + it.x + '">' +
+        '<span class="sh-tile"><span class="sh-ico">' + it.i + '</span><b>' + it.n + '</b><em>' + it.t + '</em></span><span class="sh-price">무료</span></button>';
     }
     const d = C[id];
-    return '<button type="button" class="sh-item" data-i="' + i + '" aria-label="' + d.n + ' · ' + d.t + ' (구매 미구현)">' +
-      '<b>' + d.n + '</b><em>' + d.t + '</em><span class="sh-price">가격 미정</span></button>';
+    return '<button type="button" class="sh-item sh-card" data-i="' + i + '" data-c="' + id + '" aria-label="' + d.n + ' · ' + d.t + ' (구매 미구현)" title="' + d.n + ' · ' + d.t + '">' +
+      '<span class="sh-art"></span><span class="sh-price">가격 미정</span></button>';
   }).join('');
+  // 카드 그림 (덱 창·보상 화면과 같은 도트 카드)
+  const k = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  $('shgrid').querySelectorAll('.sh-card').forEach(el => {
+    const spr = cardSprite(el.dataset.c, 220, 308, { k }), cv = document.createElement('canvas');
+    cv.width = spr.width;
+    cv.height = spr.height;
+    cv.getContext('2d').drawImage(spr, 0, 0);
+    el.querySelector('.sh-art').appendChild(cv);
+  });
   $('shgrid').querySelectorAll('.sh-item').forEach(el => {
     const i = +el.dataset.i;
     el.onclick = () => { select(i); activate(); };
