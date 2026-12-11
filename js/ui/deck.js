@@ -1,119 +1,212 @@
-import { $, C, PEN, START_DECK } from '../config.js';
+import { $, C, POOL, PEN, START_DECK } from '../config.js';
 import { state } from '../state.js';
 import { cardSprite } from '../stage/card.js';
 
-/* 내 덱 보기: 화면 오른쪽 위 버튼 + 전용 창 (#deckov).
-   검은 반투명 배경 위에 플레이어 카드(공격·스킬)만 5열로 정렬해 보여 준다. 헛박·방해 카드는 카드 목록에서 뺀다.
-   같은 카드는 한 장만 그리고 오른쪽 위에 장수(×N)를 붙인다. 전투 중에는 카드 아래에 패·덱·버림 장수를 적는다.
-   보상·패배·미구현 창(#ov)과 따로 떠서 그 내용을 덮어쓰지 않는다. 전투는 멈추지 않는다. */
+const ORDER = [...new Set([...Object.keys(START_DECK || {}), ...POOL, 'noise', 'dis', 'bomb'])];
+const CW = 200, CH = 280;
 
-const ORDER = ['dagger', 'slash', 'stab', 'focus', 'noise', 'dis', 'bomb'];
-const isPlayerCard = id => !!C[id] && !(C[id].a || []).includes('적');
-const CW = 220, CH = 308; // 카드 그림 크기 (5:7). 실제 표시 크기는 CSS가 맞춘다
+// 방해 카드('noise', 'dis', 'bomb')와 'curse'를 제외한 모든 플레이어 카드 판별
+const isPlayerCard = id => !!id && id !== 'noise' && id !== 'curse' && !PEN(id);
 
-function piles() {
-  return {
-    hand: state.hand.filter(Boolean),
-    stash: (state.stash || []).filter(Boolean),
-    deck: state.deck.filter(Boolean),
-    discard: state.discard.filter(Boolean)
+let removeModeHandler = null;
+let removeModeCancel = null;
+
+function getDeckBox() {
+  return document.querySelector('#deckov .deckbox') || $('deckbox');
+}
+
+export const isDeckOpen = () => {
+  const box = $('deckov');
+  return !!(box && box.classList.contains('show'));
+};
+
+function counts() {
+  const m = {}, add = (id, k) => {
+    if (!id || id === 'curse') return;
+    const o = m[id] || (m[id] = { tot: 0, h: 0, st: 0, d: 0, g: 0 });
+    o[k]++; o.tot++;
   };
+  if (state.mode === 'idle' && !state.deck.length && !state.discard.length && !state.hand.some(Boolean) && !state.stash) {
+    for (const id in START_DECK) for (let i = 0; i < START_DECK[id]; i++) add(id, 'd');
+    return m;
+  }
+  state.hand.forEach(c => add(c, 'h'));
+  (state.stash || []).forEach(c => add(c, 'st'));
+  state.deck.forEach(c => add(c, 'd'));
+  state.discard.forEach(c => add(c, 'g'));
+  return m;
 }
 
-const count = (arr, id) => arr.reduce((a, c) => a + (c === id ? 1 : 0), 0);
-
-function totalCards() {
-  const p = piles();
-  return p.hand.length + p.stash.length + p.deck.length + p.discard.length;
+export function totalCards() {
+  const m = counts();
+  let n = 0;
+  for (const id in m) if (isPlayerCard(id)) n += m[id].tot;
+  return n;
 }
 
-export const isDeckOpen = () => { const c = $('deckov').classList; return c.contains('show') && !c.contains('closing'); };
+export function updateDeckUI() {
+  const b = $('deckcnt');
+  if (b) b.textContent = totalCards();
+}
 
-let closeTimer = 0;
+export function renderDeck(animate = false) {
+  updateDeckUI();
+  const box = getDeckBox();
+  if (!box) return;
 
-/* 열 때 화면 위에서 아래로 내려오고, 닫을 때 위로 올라간다 (css의 dkdrop / dkrise) */
+  const isRemoveMode = typeof removeModeHandler === 'function';
+  const m = counts();
+  let sum = 0, use = 0;
+  for (const id in m) {
+    if (isPlayerCard(id)) sum += m[id].tot;
+    if (id !== 'noise' && !PEN(id)) use += m[id].tot;
+  }
+
+  const allIds = [...ORDER, ...Object.keys(m).filter(id => !ORDER.includes(id))];
+  const ids = allIds.filter(id => m[id] && C[id]);
+
+  const titleHtml = isRemoveMode
+    ? '<h2>카드 삭제 <small>삭제할 카드를 클릭하세요 · 총 ' + sum + '장</small></h2>'
+    : '<h2>내 덱 <small>총 ' + sum + '장 · 쓸 수 있는 카드 ' + use + '장' +
+      (state.mode === 'idle' && !state.deck.length && !state.discard.length ? ' (시작 덱)' : '') + '</small></h2>';
+  const closeLabel = isRemoveMode ? '삭제 안 함' : '닫기';
+
+  box.innerHTML =
+    '<div class="dk-top">' + titleHtml + '<button type="button" id="deckclose">' + closeLabel + '</button></div>' +
+    (ids.length
+      ? '<div class="dk-grid' + (animate ? ' dk-anim' : '') + '"></div>'
+      : '<div class="dk-empty">카드가 없습니다.</div>') +
+    (isRemoveMode ? '<p class="dk-note">삭제하고 싶은 카드를 클릭하면 덱에서 1장이 영구 제거됩니다.</p>' : '');
+
+  const closeBtn = $('deckclose');
+  if (closeBtn) closeBtn.onclick = () => closeDeck();
+
+  const grid = box.querySelector('.dk-grid');
+  if (!grid) return;
+
+  const k = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+
+  ids.forEach((id, idx) => {
+    const o = m[id];
+    const selectable = isRemoveMode && isPlayerCard(id);
+
+    const item = document.createElement('div');
+    item.className = 'dk-item';
+    if (isRemoveMode && !selectable) item.style.opacity = '0.35';
+
+    const cardWrap = document.createElement('div');
+    cardWrap.className = 'dk-card';
+    if (animate) cardWrap.style.animationDelay = (idx * 35) + 'ms';
+    if (selectable) {
+      cardWrap.style.cursor = 'pointer';
+      cardWrap.tabIndex = 0;
+      cardWrap.setAttribute('role', 'button');
+      cardWrap.setAttribute('aria-label', C[id].n + ' 삭제');
+    }
+
+    const spr = cardSprite(id, CW, CH, { k });
+    const cv = document.createElement('canvas');
+    cv.width = spr.width;
+    cv.height = spr.height;
+    cv.getContext('2d').drawImage(spr, 0, 0);
+    cardWrap.appendChild(cv);
+
+    if (o.tot > 1 || isRemoveMode) {
+      const badge = document.createElement('span');
+      badge.className = 'dk-n';
+      badge.textContent = '×' + o.tot;
+      cardWrap.appendChild(badge);
+    }
+
+    const p = [];
+    if (o.h) p.push('패 <b>' + o.h + '</b>');
+    if (o.st) p.push('보관 <b>' + o.st + '</b>');
+    if (o.d) p.push('덱 <b>' + o.d + '</b>');
+    if (o.g) p.push('버림 <b>' + o.g + '</b>');
+
+    const where = document.createElement('div');
+    where.className = 'dk-where';
+    where.innerHTML = p.join(' · ');
+
+    item.appendChild(cardWrap);
+    item.appendChild(where);
+    grid.appendChild(item);
+
+    if (selectable) {
+      const pickDel = () => {
+        const handler = removeModeHandler;
+        removeModeHandler = null;
+        removeModeCancel = null;
+        const ovEl = $('deckov');
+        if (ovEl) {
+          ovEl.classList.remove('closing');
+          ovEl.classList.remove('show');
+        }
+        if (handler) handler(id);
+      };
+      cardWrap.onclick = pickDel;
+      cardWrap.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          pickDel();
+        }
+      };
+    }
+  });
+}
+
 export function openDeck() {
-  clearTimeout(closeTimer);
-  const el = $('deckov');
-  el.classList.remove('show', 'closing');
+  removeModeHandler = null;
+  removeModeCancel = null;
+  const ovEl = $('deckov');
+  if (ovEl) {
+    ovEl.classList.remove('closing');
+    ovEl.classList.add('show');
+  }
   renderDeck(true);
-  void el.offsetWidth; // 애니메이션을 처음부터 다시 시작
-  el.classList.add('show');
+  const x = $('deckclose');
+  if (x) x.focus();
+}
+
+export function openDeckForRemove(onSelect, onCancel) {
+  removeModeHandler = onSelect;
+  removeModeCancel = onCancel || null;
+  const ovEl = $('deckov');
+  if (ovEl) {
+    ovEl.classList.remove('closing');
+    ovEl.classList.add('show');
+  }
+  renderDeck(true);
+  const box = getDeckBox();
+  const first = (box && box.querySelector('.dk-card[role="button"]')) || $('deckclose');
+  if (first) first.focus();
 }
 
 export function closeDeck() {
-  const el = $('deckov');
-  if (!isDeckOpen()) return;
-  el.classList.add('closing');
-  closeTimer = setTimeout(() => el.classList.remove('show', 'closing'), 240);
+  const ovEl = $('deckov');
+  if (!ovEl || !ovEl.classList.contains('show')) return;
+  const wasRemove = typeof removeModeHandler === 'function';
+  const cancelCb = removeModeCancel;
+  removeModeHandler = null;
+  removeModeCancel = null;
+  ovEl.classList.remove('closing');
+  ovEl.classList.remove('show');
+  if (wasRemove && cancelCb) cancelCb();
 }
 
 export function toggleDeck() {
-  if (isDeckOpen()) closeDeck();
-  else openDeck();
-}
-
-/* 카드 한 장: 게임 카드와 같은 도트 디자인(stage/card.js)을 그대로 쓴다 */
-function cardEl(id, n, where, delay) {
-  const k = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-  const spr = cardSprite(id, CW, CH, { k });
-  const cv = document.createElement('canvas');
-  cv.width = spr.width; cv.height = spr.height;
-  cv.getContext('2d').drawImage(spr, 0, 0);
-  const item = document.createElement('div');
-  item.className = 'dk-item';
-  const card = document.createElement('div');
-  card.className = 'dk-card';
-  card.style.animationDelay = delay + 'ms';
-  card.appendChild(cv);
-  if (n > 1) {
-    const b = document.createElement('div');
-    b.className = 'dk-n';
-    b.textContent = '×' + n;
-    card.appendChild(b);
-  }
-  item.appendChild(card);
-  if (where) {
-    const w = document.createElement('div');
-    w.className = 'dk-where';
-    w.innerHTML = where;
-    item.appendChild(w);
-  }
-  return item;
-}
-
-export function renderDeck(anim) {
-  const box = $('deckov').firstElementChild;
-  const total = totalCards();
-  const p = piles();
-  const battle = total > 0;
-  // 런 시작 전에는 시작 덱 구성, 전투 중에는 실제 덱 상태
-  const all = battle ? [...p.hand, ...p.stash, ...p.deck, ...p.discard] : ORDER.flatMap(id => Array(START_DECK[id] || 0).fill(id));
-  const ids = ORDER.filter(id => isPlayerCard(id) && count(all, id) > 0);
-
-  box.innerHTML = '<div class="dk-top"><h2>내 덱</h2>' +
-    '<button type="button" id="deckclose">닫기 (Esc)</button></div>' +
-    '<div class="dk-grid' + (anim ? ' dk-anim' : '') + '" id="dkgrid"></div>';
-  $('deckclose').onclick = closeDeck;
-
-  const grid = $('dkgrid');
-  ids.forEach((id, i) => grid.appendChild(cardEl(id, count(all, id), '', i * 40)));
-}
-
-/* render()마다 호출: 버튼의 장수 표시와 열린 창 내용을 갱신 */
-export function updateDeckUI() {
-  const n = totalCards();
-  const el = $('deckcnt');
-  if (el) el.textContent = n ? n + '장' : '';
-  if (isDeckOpen()) renderDeck(false);
+  if (typeof removeModeHandler === 'function') return;
+  isDeckOpen() ? closeDeck() : openDeck();
 }
 
 export function initDeckUI() {
-  $('deckbtn').onclick = e => {
-    e.currentTarget.blur(); // Space·숫자키가 버튼을 다시 누르지 않게
-    toggleDeck();
-  };
-  $('deckov').onclick = e => {
-    if (e.target === $('deckov')) closeDeck(); // 바깥 클릭으로 닫기
-  };
+  const btn = $('deckbtn');
+  if (btn) btn.onclick = toggleDeck;
+  const ovEl = $('deckov');
+  if (ovEl) {
+    ovEl.onclick = e => {
+      if (e.target === ovEl) closeDeck();
+    };
+  }
+  updateDeckUI();
 }
