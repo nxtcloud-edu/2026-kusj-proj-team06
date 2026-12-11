@@ -501,6 +501,14 @@ export function pick(id) {
         noteStageClear(CUR.node); // 리더보드: 이 런에서 클리어한 스테이지
         state.MC = CUR.node;
         state.MP = CUR.node;
+        // 플레이 모드(쉼터·사나이 클럽): 스테이지 클리어 창 없이 아이리스 아웃 → free roam 맵 → 아이리스 인 (보스 = 런 클리어는 아래 창 그대로)
+        if (state.playMode && !CUR.boss) {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) { window.toMap(); return; }
+          const an = $('enanim'), box = an && !an.hidden ? an : $('en'), rc = box ? box.getBoundingClientRect() : null;
+          const x = rc && rc.width ? rc.left + rc.width / 2 : innerWidth / 2, y = rc && rc.height ? rc.top + rc.height / 2 : innerHeight / 2;
+          irisClose(x, y, 550).then(() => wait(150)).then(() => { window.toMap(); irisOpen(); });
+          return;
+        }
         ov((CUR.boss
           ? '<h2>☠ 보스 격파! 런 클리어</h2><p>' + S[state.si].e + '을(를) 쓰러뜨리고 런을 클리어했습니다.</p>'
           : '<h2>스테이지 ' + CUR.no + ' 클리어!</h2><p>' + CUR.name + ' 스테이지의 모든 라운드를 클리어했습니다.</p>') + '<button onclick="toMap()">맵으로</button> <button onclick="newGame()" style="margin-left:8px">다시 하기</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>' + (CUR.boss ? '<div style="margin-top:8px"><button onclick="openLeaderboard()">🏆 리더보드</button></div>' : ''));

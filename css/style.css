@@ -648,3 +648,27 @@ body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
 .sh-go:active{background-position:100% 0}
 /* 상점 안내 글(토스트): 도트 상점 톤 */
 #shtoast{border-radius:0;border:3px solid #000;background:#3b2a1a;color:#ffd27a;box-shadow:0 4px 0 rgba(0,0,0,.45)}
+/* 리더보드 기록 초기화 버튼·확인 */
+#lbov .lb-danger{border-color:#ff5c5c;color:#ff8a8a}
+#lbov .lb-danger:hover{background:#ff5c5c;color:#fff}
+#lbov .lb-btns{flex-wrap:wrap;align-items:center}
+#lbov .lb-ask{width:100%;text-align:center;color:#ffb3b3;font-size:14px;font-weight:700}
+/* ===== 플레이 모드 (js/ui/modeSelect.js): body.play-mode = 쉼터·사나이 클럽 공통 =====
+   개발 편의 기능(개발자 도구 패널, 결과 창의 라운드 선택)과 전투 화면 [맵으로] 버튼을 숨긴다 */
+body.play-mode #devpanel,body.play-mode .room #tomap,body.play-mode #ov .ovrs{display:none!important}
+body.mode-hardcore .room .rm-play{cursor:default}
+body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
+/* 모드 선택 창 (타이틀 위) */
+#modesel{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.78)}
+#modesel.show{display:flex;animation:rwFade .2s ease-out}
+#modesel .ms-box{display:flex;flex-direction:column;align-items:center;gap:18px;width:min(720px,100%)}
+#modesel h2{margin:0;color:#fff;font-size:clamp(22px,4vh,34px);font-weight:900;text-shadow:0 2px 0 #000}
+#modesel .ms-list{display:flex;gap:18px;width:100%;justify-content:center;flex-wrap:wrap}
+#modesel .ms-btn{flex:1 1 260px;max-width:330px;display:flex;flex-direction:column;gap:8px;align-items:center;padding:22px 16px;border:4px solid #000;border-radius:0;color:#fff;cursor:pointer;box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 6px 0 #000;transition:transform .1s,filter .1s}
+#modesel .ms-btn b{font-size:clamp(18px,3vh,24px)}
+#modesel .ms-btn span{font-size:14px;opacity:.9}
+#modesel .ms-casual{background:linear-gradient(#3fa36b,#23704a)}
+#modesel .ms-hardcore{background:linear-gradient(#c0392b,#7a1d14)}
+#modesel .ms-btn.sel,#modesel .ms-btn:hover{transform:translateY(-4px);filter:brightness(1.15);outline:3px solid #ffd27a;outline-offset:3px}
+#modesel .ms-btn:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
+#modesel .ms-back{padding:6px 14px;font-size:14px;font-weight:700;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;cursor:pointer}

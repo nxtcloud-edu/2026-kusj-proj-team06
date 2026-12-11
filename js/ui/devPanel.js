@@ -24,6 +24,7 @@ export function initDevPanel() {
   };
   addEventListener('keydown', e => {
     if (e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.body.classList.contains('play-mode')) return; // 플레이 모드(쉼터·사나이 클럽)에서는 개발자 도구 없음
     const t = e.target, tn = t && t.tagName;
     if (tn === 'TEXTAREA' || (tn === 'INPUT' && (t.type === 'number' || t.type === 'text'))) return;
     // 타이틀·맵 화면에서는 쓰지 않는다 (전투 화면 전용)

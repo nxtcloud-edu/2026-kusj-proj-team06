@@ -386,7 +386,7 @@ export function mapKey(e, bootFn) {
     return true;
   }
   // 개발·테스트용: 숫자 1~4 = 그 스테이지에 바로 입장 (맵 진행 조건 무시)
-  if (/^[1-9]$/.test(k) && STAGE_DEFS[+k - 1]) {
+  if (/^[1-9]$/.test(k) && STAGE_DEFS[+k - 1] && !state.playMode) { // 플레이 모드에서는 쓸 수 없음
     e.preventDefault();
     if (moving || e.repeat) return true;
     enterStage(STAGE_DEFS[+k - 1].node, bootFn); // 같은 진입 연출

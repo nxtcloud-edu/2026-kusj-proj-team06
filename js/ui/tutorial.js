@@ -11,11 +11,16 @@ import { $ } from '../config.js';
 import { state, intro, getActiveChart } from '../state.js';
 import { hT } from '../audio/engine.js';
 import { chartOccurrences } from '../game/timing.js';
-import { isDeckOpen } from './deck.js';
+import { isDeckOpen, openDeck } from './deck.js';
 import { render, pop } from './render.js';
 
 // 0 = 꺼짐, 1 = 덱 버튼 스포트라이트, 2 = 덱 창 열림(덮개 숨김), 5 = 패 안내(멈춘 채), 3 = 전투 진행하며 첫 적 카드 기다림, 4 = 적 카드 스포트라이트
 const HAND_TIP = '박자에 눌러 카드를 사용하세요. 패에 카드 10장이 넘으면 게임 오버입니다.';
+// 사나이 클럽(키보드만): 덱은 Enter, 적 카드는 그 칸의 숫자키로 진행
+const hard = () => state.playMode === 'hardcore';
+const slotKey = i => String((i + 1) % 10);
+const DECK_TIP = () => hard() ? 'Enter를 눌러 내 덱을 확인하세요' : '내 덱을 눌러 가진 카드를 확인하세요';
+const ENEMY_TIP = () => hard() ? slotKey(slot) + '번 키를 눌러 적 카드를 제거하세요!' : '적 카드를 눌러 제거하세요!';
 let step = 0, slot = -1, raf = 0, root = null, spot = null, badge = null;
 let fire = null, target = null; // fire = battle.js의 fireSlot (startTutorial로 받음), target = 멈출 노트 시각(들리는 시각)
 
@@ -52,7 +57,7 @@ function ensureDom() {
   document.body.appendChild(root);
   spot = root.querySelector('.tut-spot');
   badge = root.querySelector('.tut-badge');
-  spot.onclick = () => { if (step === 4) removeEnemyCard(); else if (step === 5) toEnemyStep(); };
+  spot.onclick = () => { if (step === 4 && !hard()) removeEnemyCard(); else if (step === 5) toEnemyStep(); }; // 사나이 클럽은 적 카드를 키로만
   $('tutskip').onclick = e => { e.currentTarget.blur(); finish(); };
 }
 
@@ -94,7 +99,7 @@ function tick() {
   state.idleBeats = 0; // 튜토리얼 동안은 방치 벌칙을 세지 않는다
   if (step === 1) {
     if (isDeckOpen()) { step = 2; show(''); } // 1단계 완료: 덱 창을 보는 동안 덮개를 치운다 (전투는 계속 멈춤)
-    else place($('deckbtn'), '내 덱을 눌러 가진 카드를 확인하세요', 'left');
+    else place($('deckbtn'), DECK_TIP(), 'left');
   } else if (step === 2) {
     // 덱 창이 완전히 닫히면(닫힘 애니메이션 240ms 뒤) 패 안내: 멈춘 채 패를 비춤. 패를 누르면 2단계
     if (!$('deckov').classList.contains('show')) { step = 5; show('on tip', true); place($('hand'), HAND_TIP, 'above'); }
@@ -107,11 +112,11 @@ function tick() {
     else {
       const now = hT();
       if (target == null || now > target + 0.06) target = nextNoteAfter(now + 0.12); // 지나쳤으면 다음 노트
-      if (target != null && now >= target - 0.015) { slot = i; step = 4; pauseGame(true); show('on', true); place(slotEl(i), '적 카드를 눌러 제거하세요!', 'above'); }
+      if (target != null && now >= target - 0.015) { slot = i; step = 4; pauseGame(true); show('on', !hard()); place(slotEl(i), ENEMY_TIP(), 'above'); }
     }
   } else if (step === 4) {
     if (state.hand[slot] !== 'noise') { finish(); return; } // 다른 이유로 사라졌으면 그냥 끝냄
-    place(slotEl(slot), '적 카드를 눌러 제거하세요!', 'above');
+    place(slotEl(slot), ENEMY_TIP(), 'above');
   }
   raf = requestAnimationFrame(tick);
 }
@@ -149,7 +154,7 @@ export function startTutorial(fireFn) {
   step = 1;
   pauseGame(true);
   show('on');
-  place($('deckbtn'), '내 덱을 눌러 가진 카드를 확인하세요', 'left');
+  place($('deckbtn'), DECK_TIP(), 'left');
   if (!raf) raf = requestAnimationFrame(tick);
 }
 
@@ -160,5 +165,7 @@ export function tutorialKey(e) {
   if (step === 3) return false; // 적 카드를 기다리는 동안은 평소처럼 카드를 쓸 수 있다
   e.preventDefault();
   if (step === 5 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) toEnemyStep(); // 패 안내는 Enter·Space로도 넘김
+  if (step === 1 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) openDeck(); // 덱 열기 (키보드)
+  if (step === 4 && !e.repeat && e.key === slotKey(slot)) removeEnemyCard(); // 적 카드 칸의 숫자키 = 멈춘 노트 시각 그대로 Perfect
   return true;
 }
