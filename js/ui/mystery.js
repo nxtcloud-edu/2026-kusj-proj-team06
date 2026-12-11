@@ -50,6 +50,11 @@ function addCardToRun(id) {
   state.discard.push(id);
 }
 
+function markSeen(id) {
+  state.seenMysteries = state.seenMysteries || [];
+  if (!state.seenMysteries.includes(id)) state.seenMysteries.push(id);
+}
+
 function finishMystery() {
   clearTimeout(rouletteTimer);
   ov();
@@ -79,6 +84,7 @@ function applyCurseSlot() {
 }
 
 function openCurseEvent() {
+  markSeen('curse');
   const html = applyCurseSlot();
   ov('<h2>❓ 미스터리 · 저주</h2>' + html);
   const ok = $('mys-ok');
@@ -87,6 +93,7 @@ function openCurseEvent() {
 
 /* ===== 2. 덱에서 원하는 카드 삭제 (내 덱 창과 동일한 UI 사용) ===== */
 function openRemoveCardEvent() {
+  markSeen('remove');
   const owned = getOwnedPlayerCards();
   if (owned.length <= 5) {
     ov('<h2>❓ 미스터리 · 카드 정제</h2>' +
@@ -121,6 +128,7 @@ const ROULETTE_ITEMS = [
 ];
 
 function openRouletteEvent() {
+  markSeen('roulette');
   ov('<h2>❓ 미스터리 · 운명의 룰렛</h2>' +
     '<p>룰렛을 돌려 결과를 확인하세요!</p>' +
     '<div id="mys-rl-box" style="display:flex;gap:12px;justify-content:center;margin:18px 0">' +
@@ -147,7 +155,15 @@ function openRouletteEvent() {
   spinBtn.onclick = () => {
     spinBtn.disabled = true;
     spinBtn.textContent = '회전 중...';
-    const target = (Math.random() * ROULETTE_ITEMS.length) | 0;
+
+    // 이미 나온 curse/remove 결과는 룰렛 당첨 후보에서도 제외
+    const seen = state.seenMysteries || [];
+    const validTargets = ROULETTE_ITEMS
+      .map((it, idx) => ({ it, idx }))
+      .filter(({ it }) => it.id === 'reward' || !seen.includes(it.id));
+    const pickedObj = validTargets[(Math.random() * validTargets.length) | 0];
+    const target = pickedObj.idx;
+
     const totalSteps = 15 + target;
     let step = 0;
 
@@ -184,6 +200,7 @@ function openRouletteEvent() {
 
 /* ===== 4. 상인 ===== */
 function openMerchantEvent() {
+  markSeen('merchant');
   openShop(() => {
     const f = activeDone;
     activeDone = null;
@@ -200,6 +217,7 @@ const MYSTERY_EVENTS = [
 
 /* ===== 미스터리 방 진입 (한 번 나온 이벤트는 다음 미스터리 방에서 제외) ===== */
 export function openMystery(done) {
+  if (activeDone) return; // 중복 진입 방지
   activeDone = done;
   state.seenMysteries = state.seenMysteries || [];
 
@@ -219,12 +237,19 @@ export function openMystery(done) {
     }
   }
 
-  state.seenMysteries.push(chosen.id);
+  markSeen(chosen.id);
   chosen.run();
 }
 
+export function resetMysteries() {
+  state.seenMysteries = [];
+  state.cursedSlots = [];
+  activeDone = null;
+  clearTimeout(rouletteTimer);
+}
+
 export function mysteryKey(e) {
-  if ($('deckov').classList.contains('show')) return true;
+  if ($('deckov') && $('deckov').classList.contains('show')) return true;
   if (!$('ov').classList.contains('show')) return false;
   if ($('mys-spin') || $('mys-ok')) {
     if (e.key === 'Escape') {

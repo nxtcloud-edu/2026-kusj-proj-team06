@@ -640,17 +640,26 @@ export function playerStartBeat(r) {
   return v >= 1 ? v : null;
 }
 
-export function newGame(i = 0) {
+export function newGame(i = 0, resetRun = false) {
   state.si = i;
   if (i > 0) state.seen = true;
   else if (!(S[0] && S[0].pc)) state.seen = false;
-  state.deck = [];
-  state.discard = [];
-  state.hand = Array(10).fill(null);
-  applyCursedSlots();
-  const l = START_DECK;
-  for (const k in l) {
-    for (let j = 0; j < l[k]; j++) state.discard.push(k);
+
+  const alreadyHasDeck =
+    state.deck.length > 0 ||
+    state.discard.length > 0 ||
+    state.hand.some(c => c && c !== 'curse') ||
+    (state.stash && state.stash.some(c => c && c !== 'curse'));
+
+  if (resetRun || !alreadyHasDeck) {
+    state.deck = [];
+    state.discard = [];
+    state.hand = Array(10).fill(null);
+    applyCursedSlots();
+    const l = START_DECK;
+    for (const k in l) {
+      for (let j = 0; j < l[k]; j++) state.discard.push(k);
+    }
   }
   startBattle();
 }

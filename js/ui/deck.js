@@ -2,10 +2,10 @@ import { $, C, POOL, PEN, START_DECK } from '../config.js';
 import { state } from '../state.js';
 import { cardSprite } from '../stage/card.js';
 
-const ORDER = [...new Set([...Object.keys(START_DECK || {}), ...POOL, 'noise', 'dis', 'bomb'])];
+const ORDER = [...new Set([...Object.keys(START_DECK || {}), ...POOL])];
 const CW = 200, CH = 280;
 
-// 방해 카드('noise', 'dis', 'bomb')와 'curse'를 제외한 모든 플레이어 카드 판별
+// 적 카드('noise', 'dis', 'bomb', 'curse')를 제외한 순수 플레이어 카드만 허용
 const isPlayerCard = id => !!id && id !== 'noise' && id !== 'curse' && !PEN(id);
 
 let removeModeHandler = null;
@@ -22,7 +22,7 @@ export const isDeckOpen = () => {
 
 function counts() {
   const m = {}, add = (id, k) => {
-    if (!id || id === 'curse') return;
+    if (!isPlayerCard(id)) return;
     const o = m[id] || (m[id] = { tot: 0, h: 0, st: 0, d: 0, g: 0 });
     o[k]++; o.tot++;
   };
@@ -32,6 +32,7 @@ function counts() {
   }
   state.hand.forEach(c => add(c, 'h'));
   (state.stash || []).forEach(c => add(c, 'st'));
+  (state.dblStash || []).forEach(c => add(c, 'st'));
   state.deck.forEach(c => add(c, 'd'));
   state.discard.forEach(c => add(c, 'g'));
   return m;
@@ -56,18 +57,15 @@ export function renderDeck(animate = false) {
 
   const isRemoveMode = typeof removeModeHandler === 'function';
   const m = counts();
-  let sum = 0, use = 0;
-  for (const id in m) {
-    if (isPlayerCard(id)) sum += m[id].tot;
-    if (id !== 'noise' && !PEN(id)) use += m[id].tot;
-  }
+  let sum = 0;
+  for (const id in m) sum += m[id].tot;
 
   const allIds = [...ORDER, ...Object.keys(m).filter(id => !ORDER.includes(id))];
-  const ids = allIds.filter(id => m[id] && C[id]);
+  const ids = allIds.filter(id => m[id] && C[id] && isPlayerCard(id));
 
   const titleHtml = isRemoveMode
     ? '<h2>카드 삭제 <small>삭제할 카드를 클릭하세요 · 총 ' + sum + '장</small></h2>'
-    : '<h2>내 덱 <small>총 ' + sum + '장 · 쓸 수 있는 카드 ' + use + '장' +
+    : '<h2>내 덱 <small>총 ' + sum + '장' +
       (state.mode === 'idle' && !state.deck.length && !state.discard.length ? ' (시작 덱)' : '') + '</small></h2>';
   const closeLabel = isRemoveMode ? '삭제 안 함' : '닫기';
 
@@ -88,11 +86,10 @@ export function renderDeck(animate = false) {
 
   ids.forEach((id, idx) => {
     const o = m[id];
-    const selectable = isRemoveMode && isPlayerCard(id);
+    const selectable = isRemoveMode;
 
     const item = document.createElement('div');
     item.className = 'dk-item';
-    if (isRemoveMode && !selectable) item.style.opacity = '0.35';
 
     const cardWrap = document.createElement('div');
     cardWrap.className = 'dk-card';
