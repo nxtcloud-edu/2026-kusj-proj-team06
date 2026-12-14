@@ -7,7 +7,7 @@ let latInit = false;
 /* 출력 지연 측정: 출력 타임스탬프로 측정해 평활화, 실패하면 outputLatency + baseLatency */
 export function updLat() {
   const c = state.ctx;
-  if (!c) return;
+  if (!c || c.state !== 'running') return;
   let est = NaN;
   if (typeof c.getOutputTimestamp === 'function') {
     const ts = c.getOutputTimestamp();

@@ -1,0 +1,46 @@
+{
+ "canvas_native": [
+  427,
+  240
+ ],
+ "scale": 6,
+ "crop_x": 1,
+ "final": [
+  2560,
+  1440
+ ],
+ "mats": [
+  {
+   "x": 48,
+   "y": 33,
+   "w": 206,
+   "h": 178,
+   "kind": "straw"
+  }
+ ],
+ "merchant": {
+  "x": 263,
+  "y": 46,
+  "w": 96,
+  "h": 144,
+  "note": "6x: x=1578,y=276 (minus crop 1px)",
+  "idle_ms": [
+   170,
+   170,
+   170,
+   170
+  ]
+ },
+ "proceed_button": {
+  "x": 316,
+  "y": 150,
+  "w": 88,
+  "h": 46,
+  "note": "6x: x=1896,y=900; red, no text (3 states)",
+  "states": [
+   "normal",
+   "hover",
+   "pressed"
+  ]
+ }
+}

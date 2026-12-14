@@ -3,7 +3,7 @@ import { state } from '../state.js';
 
 function ensureLiveCtx() {
   if (!state.ctx) return false;
-  if (state.ctx.state === 'suspended') {
+  if (state.ctx.state === 'suspended' && !state.tutPause) {
     state.ctx.resume();
   }
   return true;

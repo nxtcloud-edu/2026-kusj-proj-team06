@@ -539,3 +539,136 @@ body.pxui-on .rm-play>.pb-hp{visibility:visible;z-index:2}
 @keyframes hpLethalY{0%{background:#ff2a2a}50%{background:#ffd43b}}
 /* 모션 시트 적(.en.anim)은 마왕성 테마의 둥둥 뜨기(dkFloat)를 끈다 (달려 들어오기·변신이 흔들리지 않게) */
 .room.th-demon .en.anim:not(.defeating) .en-who{animation:none}
+/* 인게임 설명 글 숨김 (사용자 요청): 적 상태 태그(#entag: 전투 중·무적·빈사 등), 적 공격 패턴 설명(#atk), 천장 사이클 상태 배너(#phase: 준비·플레이어 n/8박·적 차례 등).
+   글은 render.js가 계속 채우므로 이 줄만 지우면 다시 보인다 */
+.room #phase,.room .en-tag,.room #atk{display:none!important}
+/* 적 이름 윤곽선 (보스전 = 마왕성 th-demon 제외): 검은 1.5px 테두리 8방향 */
+.room:not(.th-demon) #ename{color:#fff;text-shadow:-1.5px -1.5px 0 #000,0 -1.5px 0 #000,1.5px -1.5px 0 #000,1.5px 0 0 #000,1.5px 1.5px 0 #000,0 1.5px 0 #000,-1.5px 1.5px 0 #000,-1.5px 0 0 #000,0 2px 4px rgba(0,0,0,.6)}
+/* 전투 방을 화면 끝까지: #app 여백(8px 12px)과 방 둥근 모서리 사이로 페이지 배경(--bg, 보라)이 보이던 것을 없앰. 바깥은 검정 */
+html,body{background:#000}
+#app{padding:0}
+#app > .room{border-radius:0}
+/* ===== 첫 전투 스포트라이트 튜토리얼 (js/ui/tutorial.js) =====
+   #tut.on = 어두운 덮개(스포트라이트 구멍의 큰 그림자) + 펄스 테두리 + 1줄 배지, #tut.wait = 투명한 막만(입력 막기), 클래스 없음 = 숨김.
+   1단계(body.tut-1)에는 덱 버튼을 덮개 위로 올려 그것만 누를 수 있다. 2단계는 .tut-spot 자체가 적 카드 클릭 자리 */
+#tut{position:fixed;inset:0;z-index:40;display:none}
+#tut.on,#tut.wait{display:block}
+#tut .tut-block{position:absolute;inset:0}
+#tut .tut-spot{position:fixed;display:none;border-radius:10px;box-shadow:0 0 0 200vmax rgba(0,0,0,.72);outline:3px solid #ffd43b;outline-offset:0;pointer-events:none;animation:tutPulse 1s ease-in-out infinite}
+#tut.on .tut-spot{display:block}
+#tut.on.click .tut-spot{pointer-events:auto;cursor:pointer}
+@keyframes tutPulse{0%,100%{outline-color:#ffd43b;outline-offset:0}50%{outline-color:#fff;outline-offset:5px}}
+#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:15px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
+#tut.on .tut-badge{display:block}
+#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:3px 10px;font-size:12px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
+body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
+/* 튜토리얼 패 안내(#tut.tip): 배지 아래에 넘기는 방법을 작게. 긴 문장은 화면 폭을 넘으면 줄바꿈 */
+#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box}
+#tut.tip .tut-badge{white-space:normal;text-align:center}
+#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:2px;font-size:12px;font-weight:600;opacity:.7}
+/* 튜토리얼: 적 카드를 기다리며 전투가 진행되는 동안(#tut.wait)은 클릭을 막지 않는다 (건너뛰기 버튼만 받음) */
+#tut.wait{pointer-events:none}
+#tut.wait #tutskip{pointer-events:auto}
+/* 카드 칸 클릭 사용 (main.js의 #playbox pointerdown): 손가락 표시 */
+.room .rm-play{cursor:pointer;touch-action:manipulation}
+/* ===== 보상 카드 선택 (js/ui/reward.js): 투명도 있는 검은 배경 + 제목 + 카드 3장 ===== */
+#reward{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:clamp(14px,3.5vh,34px);padding:20px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#reward.show{display:flex;animation:rwFade .25s ease-out}
+@keyframes rwFade{from{opacity:0}to{opacity:1}}
+#reward .rw-title{margin:0;color:#fff;font-size:clamp(22px,4.2vh,38px);font-weight:900;letter-spacing:.04em;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.8)}
+#reward .rw-cards{display:flex;gap:clamp(12px,3vw,40px);justify-content:center;align-items:flex-end}
+#reward .rw-card{position:relative;display:block;width:clamp(110px,min(22vw,30vh),220px);aspect-ratio:5/7;padding:0;margin:0;border:0;background:none;cursor:pointer;opacity:0;transform:translateY(18px);animation:rwPop .32s ease-out forwards;transition:transform .12s,filter .12s}
+#reward .rw-card canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#reward .rw-card:hover,#reward .rw-card:focus-visible{transform:translateY(-8px)!important;filter:drop-shadow(0 10px 18px rgba(255,210,122,.45));outline:none}
+#reward .rw-key{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);min-width:22px;padding:1px 6px;border:2px solid #ffd27a;border-radius:4px;background:rgba(0,0,0,.75);color:#ffd27a;font-size:13px;font-weight:800;line-height:1.3;text-align:center}
+@keyframes rwPop{to{opacity:1;transform:translateY(0)}}
+/* 내 덱 버튼 = 돌 도트 그림 (indicator/deck_button_stone_sheet.png: 48×36 칸 3개 = 기본 / hover / 눌림, indicator/deck_button_stone.html 시안).
+   글자 없이 그림만, 2배(96×72). 카드 장수(#deckcnt)는 오른쪽 아래 작은 배지 */
+#deckbtn{--s:2;width:calc(48px*var(--s));height:calc(36px*var(--s));padding:0;border:0;border-radius:0;box-shadow:none;background:url(../indicator/deck_button_stone_sheet.png) 0 0/calc(144px*var(--s)) calc(36px*var(--s)) no-repeat transparent;image-rendering:pixelated;image-rendering:crisp-edges;font-size:0;color:transparent;cursor:pointer}
+#deckbtn:hover{background-position:calc(-48px*var(--s)) 0}
+#deckbtn:active{background-position:calc(-96px*var(--s)) 0}
+#deckbtn:focus-visible{outline:3px solid #4fd1ef;outline-offset:4px}
+#deckbtn #deckcnt{position:absolute;right:-4px;bottom:-4px;padding:0 5px;border:2px solid #000;border-radius:4px;background:#d6336c;color:#fff;font-size:12px;font-weight:800;line-height:16px}
+#deckbtn #deckcnt:empty{display:none}
+/* ===== 리더보드 (js/ui/leaderboard.js): #lbov = 기록 저장(닉네임) 창 / 리더보드 표. 모든 창 위 (z 55) ===== */
+#lbov{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#lbov.show{display:flex;animation:rwFade .2s ease-out}
+#lbov .lb-box{width:min(680px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px 20px;border:3px solid #ffd27a;border-radius:10px;background:#14121f;color:#f3f0ff;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#lbov h2{margin:0 0 12px;text-align:center;font-size:24px;color:#ffd27a;letter-spacing:.04em}
+#lbov .lb-sum{display:grid;gap:6px;margin:0 auto 14px;max-width:420px}
+#lbov .lb-sum>div{display:grid;grid-template-columns:1fr auto 90px;gap:10px;align-items:baseline;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.06)}
+#lbov .lb-sum span{color:#b9b4d8;font-size:13px}
+#lbov .lb-sum b{font-size:16px}
+#lbov .lb-sum i{font-style:normal;text-align:right;color:#8fe3a8;font-variant-numeric:tabular-nums}
+#lbov .lb-sum .lb-total{grid-template-columns:1fr auto;background:rgba(255,210,122,.14)}
+#lbov .lb-sum .lb-total b{font-size:22px;color:#ffd27a;font-variant-numeric:tabular-nums}
+#lbov .lb-name{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:700}
+#lbov .lb-name input{width:180px;padding:6px 10px;font-size:16px;border:2px solid #ffd27a;border-radius:6px;background:#0b0a14;color:#fff}
+#lbov .lb-btns{display:flex;gap:8px;justify-content:center;margin-top:14px}
+#lbov .lb-tbl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+#lbov .lb-tbl th{padding:6px 8px;border-bottom:2px solid #ffd27a;color:#ffd27a;font-size:12px;text-align:center;white-space:nowrap}
+#lbov .lb-tbl td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1);text-align:center;white-space:nowrap}
+#lbov .lb-tbl td.nm{text-align:left;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+#lbov .lb-tbl td.rk{font-weight:800;color:#ffd27a}
+#lbov .lb-tbl td.sc{font-weight:800;text-align:right}
+#lbov .lb-tbl tr.me td{background:rgba(255,210,122,.2)}
+#lbov .lb-empty,#lbov .lb-out{color:#b9b4d8;text-align:center}
+#lbov .lb-out{margin:10px 0 0;font-size:13px}
+/* 타이틀 화면의 리더보드 버튼 (오른쪽 위). 컷신·입력 대기 중에는 숨김 */
+#title .tlb-btn{position:absolute;top:max(12px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));z-index:5;padding:6px 12px;font-size:14px;font-weight:800;border:2px solid #ffd27a;border-radius:6px;background:rgba(0,0,0,.65);color:#ffd27a;cursor:pointer}
+#title.intro .tlb-btn,#title.waiting .tlb-btn{display:none}
+/* ===== 상점 내부 디자인 (indicator/ 시안: shop_preview.png 2560×1440, layout.json 좌표 = 도트 427×240 × 6배) =====
+   무대 16:9, 배경 indicator/shop_bg.png. 위치는 시안 픽셀 ÷ 2560(가로) / 1440(세로):
+   돗자리(아이템) 287,198 1236×1068 · 상인 1577,276 576×864 · 진행 화살표 1895,900 528×276 */
+#shop{background:#120c18}
+.sh-stage{width:min(100vw,calc(100vh * 16 / 9));width:min(100vw,calc(100dvh * 16 / 9));aspect-ratio:16/9;background:url(../indicator/shop_bg.png) center/100% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges}
+.sh-items{left:11.21%;top:13.75%;width:48.28%;height:74.17%;padding:4cqh 3cqw 3.5cqh;border:0;border-radius:0;background:none;box-shadow:none}
+.sh-grid{gap:3.2cqh 2cqw}
+.sh-item{height:100%;width:auto;aspect-ratio:auto;max-width:100%;padding:0;border:0;border-radius:0;background:none;color:#fff;gap:.9cqh;justify-content:flex-end;overflow:visible;transition:none}
+.sh-item.sel,.sh-item:hover{border:0;box-shadow:none;transform:none}
+.sh-item.sh-thing{border:0}
+.sh-art,.sh-tile{flex:none;height:calc(100% - 5cqh);width:auto;max-width:100%;aspect-ratio:5/7;display:block;transition:transform .12s,filter .12s;filter:drop-shadow(0 .8cqh 0 rgba(0,0,0,.35))}
+.sh-art canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.sh-item.sel .sh-art,.sh-item:hover .sh-art,.sh-item.sel .sh-tile,.sh-item:hover .sh-tile{transform:translateY(-1.4cqh);filter:drop-shadow(0 0 .9cqh #ffd27a) drop-shadow(0 1.4cqh 0 rgba(0,0,0,.3))}
+/* 아이템(간주 점프) 칸: 카드 모양 도트 판 */
+.sh-tile{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqh;padding:1.6cqh 1cqh;border:.6cqh solid #000;background:linear-gradient(#3a2d4d,#231a30);box-shadow:inset 0 0 0 .5cqh #7a5cff,inset 0 -1.2cqh 0 rgba(0,0,0,.35);text-align:center;font-size:max(10px,2.1cqh);line-height:1.25}
+.sh-tile .sh-ico{font-size:2.2em;line-height:1}
+.sh-tile b{color:#ffd27a;font-size:1.2em}
+.sh-tile em{font-style:normal;color:#d7d0f0}
+.sh-price{flex:0 0 auto;padding:.3cqh 1.2cqh;border:.4cqh solid #000;background:#3b2a1a;color:#ffd27a;font-size:max(10px,1.9cqh);font-weight:800;line-height:1.2;white-space:nowrap;box-shadow:0 .4cqh 0 rgba(0,0,0,.4)}
+.sh-item.sold{opacity:.5}
+/* 상인 대기 모션: 시트 4칸을 170ms씩 (steps) */
+.sh-merchant{left:61.6%;top:19.17%;width:22.5%;height:60%;overflow:hidden;pointer-events:none}
+.sh-mimg{width:400%;height:100%;background:url(../character/merchant_idle_sheet.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges;animation:shIdle .68s steps(4) infinite}
+@keyframes shIdle{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.sh-mimg{animation:none}}
+/* 진행하기 = 빨간 화살표 (글자 없음). 기본 / 선택·hover / 눌림 */
+.sh-go{left:74.02%;top:62.5%;width:20.625%;height:19.17%;padding:0;z-index:3;clip-path:none;background:url(../indicator/proceed_button_sheet.png) 0 0/300% 100% no-repeat;image-rendering:pixelated;image-rendering:crisp-edges;transition:none}
+.sh-go.sel,.sh-go:hover{filter:none;transform:none;background-position:50% 0}
+.sh-go:active{background-position:100% 0}
+/* 상점 안내 글(토스트): 도트 상점 톤 */
+#shtoast{border-radius:0;border:3px solid #000;background:#3b2a1a;color:#ffd27a;box-shadow:0 4px 0 rgba(0,0,0,.45)}
+/* 리더보드 기록 초기화 버튼·확인 */
+#lbov .lb-danger{border-color:#ff5c5c;color:#ff8a8a}
+#lbov .lb-danger:hover{background:#ff5c5c;color:#fff}
+#lbov .lb-btns{flex-wrap:wrap;align-items:center}
+#lbov .lb-ask{width:100%;text-align:center;color:#ffb3b3;font-size:14px;font-weight:700}
+/* ===== 플레이 모드 (js/ui/modeSelect.js): body.play-mode = 쉼터·사나이 클럽 공통 =====
+   개발 편의 기능(개발자 도구 패널, 결과 창의 라운드 선택)과 전투 화면 [맵으로] 버튼을 숨긴다 */
+body.play-mode #devpanel,body.play-mode .room #tomap,body.play-mode #ov .ovrs{display:none!important}
+body.mode-hardcore .room .rm-play{cursor:default}
+body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
+/* 모드 선택 창 (타이틀 위) */
+#modesel{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.78)}
+#modesel.show{display:flex;animation:rwFade .2s ease-out}
+#modesel .ms-box{display:flex;flex-direction:column;align-items:center;gap:18px;width:min(720px,100%)}
+#modesel h2{margin:0;color:#fff;font-size:clamp(22px,4vh,34px);font-weight:900;text-shadow:0 2px 0 #000}
+#modesel .ms-list{display:flex;gap:18px;width:100%;justify-content:center;flex-wrap:wrap}
+#modesel .ms-btn{flex:1 1 260px;max-width:330px;display:flex;flex-direction:column;gap:8px;align-items:center;padding:22px 16px;border:4px solid #000;border-radius:0;color:#fff;cursor:pointer;box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 6px 0 #000;transition:transform .1s,filter .1s}
+#modesel .ms-btn b{font-size:clamp(18px,3vh,24px)}
+#modesel .ms-btn span{font-size:14px;opacity:.9}
+#modesel .ms-casual{background:linear-gradient(#3fa36b,#23704a)}
+#modesel .ms-hardcore{background:linear-gradient(#c0392b,#7a1d14)}
+#modesel .ms-btn.sel,#modesel .ms-btn:hover{transform:translateY(-4px);filter:brightness(1.15);outline:3px solid #ffd27a;outline-offset:3px}
+#modesel .ms-btn:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
+#modesel .ms-back{padding:6px 14px;font-size:14px;font-weight:700;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;cursor:pointer}

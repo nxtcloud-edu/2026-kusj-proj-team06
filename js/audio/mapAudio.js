@@ -9,7 +9,7 @@ let duck = 1;                // 맵 BGM 배율
 
 function ambLoad(url) {
   if (!ambBufs[url]) {
-    ambBufs[url] = fetch(url, { cache: 'no-cache' })
+    ambBufs[url] = fetch(url, { cache: 'reload' })
       .then(r => (r.ok ? r.arrayBuffer() : null))
       .then(ab => (ab ? state.ctx.decodeAudioData(ab) : null))
       .catch(() => null);
@@ -80,7 +80,7 @@ let buf = null, loadP = null, src = null, gain = null, want = false;
 
 function load() {
   if (!loadP) {
-    loadP = fetch(MAP_BGM.file, { cache: 'no-cache' })
+    loadP = fetch(MAP_BGM.file, { cache: 'reload' })
       .then(r => (r.ok ? r.arrayBuffer() : null))
       .then(ab => (ab ? state.ctx.decodeAudioData(ab) : null))
       .then(b => (buf = b))
