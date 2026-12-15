@@ -741,3 +741,8 @@ body.paused :not(#pausemenu):not(#pausemenu *){animation-play-state:paused!impor
 #lbov .lb-stg>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;font-size:16px}
 #lbov .lb-stg i{font-style:normal;font-size:12px;color:#ffd27a}
 #lbov .lb-stg .lb-gr{height:30px}
+/* 골드 (game/gold.js): 결과창 획득·보유 골드, 상점 보유 골드·가격 */
+#resov .rr-gold{margin:0 0 6px;font-size:15px;color:#ffd27a}
+#resov .rr-gold small{color:#c9c4e0;font-size:12px}
+.sh-gold{position:absolute;left:11.21%;top:4%;z-index:3;padding:.4cqh 1.6cqh;border:.4cqh solid #000;background:#3b2a1a;color:#ffd27a;font-size:max(12px,2.6cqh);font-weight:800;line-height:1.3;white-space:nowrap;box-shadow:0 .4cqh 0 rgba(0,0,0,.45)}
+.sh-item.poor .sh-price{color:#ff8a7a}

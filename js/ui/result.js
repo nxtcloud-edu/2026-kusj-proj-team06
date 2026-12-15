@@ -59,6 +59,7 @@ export function showResult(res, opts = {}) {
     '<div class="rr-pgn">Perfect+Good+Normal 비율 <b>' + fmtPct(R.pgn, t) + '</b>' + (t ? ' · 전체 판정 ' + fmt(t) + '회' : ' · 판정 기록 없음') + '</div>',
     '<div class="rr-calc">가한 데미지 <b>' + fmt(res.damage) + '</b> × 등급 배율 <b>' + Math.round(res.mult * 100) + '%</b> (' + esc(res.grade) + ') = <strong>' + fmt(res.score) + '점</strong></div>',
     '<div class="rr-time">' + (res.failed ? '플레이 경과 시간' : '클리어 시간') + ' <b>' + fmtTime(res.timeMs) + '</b></div>',
+    res.goldGiven ? '<div class="rr-gold">획득 골드 <b>+' + fmt(res.gold) + 'G</b> <small>(' + fmt(res.goldBase) + ' × ' + Math.round(res.goldMult * 100) + '%)</small> · 보유 골드 <b>' + fmt(res.goldTotal) + 'G</b></div>' : '',
     '<div class="rr-sum">누적 (' + tot.count + '개 스테이지) 점수 <b>' + fmt(tot.score) + '</b> · 시간 <b>' + fmtTime(tot.timeMs) + '</b></div>',
     opts.extraHtml ? '<div class="rr-extra">' + opts.extraHtml + '</div>' : '',
     '<div class="rr-btns"></div>'

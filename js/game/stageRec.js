@@ -11,6 +11,7 @@ import { state } from '../state.js';
 import { CUR } from '../config.js';
 import { ensureRun } from '../ui/leaderboard.js';
 import { emptyJudge, calcGrade, calcScore, totalsOf, judgeTotal } from './rank.js';
+import { awardStageGold } from './gold.js';
 
 const paused = () => state.pauseOff || 0;
 const activeMs = (r, at) => Math.max(0, at - r.t0 - r.excl - (paused() - r.off0));
@@ -73,5 +74,6 @@ export function finishStage(failed) {
   const i = run.stages.findIndex(s => s.node === res.node);
   if (i >= 0) run.stages[i] = res; else run.stages.push(res);
   res.totals = totalsOf(run.stages);
+  awardStageGold(res); // 클리어 등급에 따른 골드 (결과당 한 번)
   return res;
 }

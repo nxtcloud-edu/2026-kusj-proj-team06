@@ -26,6 +26,11 @@ export const POOL = ['dagger', 'slash', 'stab', 'focus'];
 export const ITEMS = {
   jump: { n: '간주 점프', i: '⏭', t: '4박 자동 Perfect 연주 (더블 타임 중엔 8박)', x: '전투 중 Space로 사용. 사용 중에는 키보드 입력이 무시됩니다.', beats: 4 }
 };
+/* 골드 (game/gold.js): 스테이지 클리어 보상 = base × 클리어 등급 배율. 상점 카드 가격(CARD_PRICE)에 맞춰 정한 값
+   (B 등급 1회 = 60골드 ≈ 카드 1장, SS 1회 = 120골드 ≈ 카드 2~3장) */
+export const GOLD = { base: 60, mult: { SS: 2, S: 1.5, A: 1.2, B: 1, F: 0 } };
+/* 상점 카드 가격 (골드). 보상 풀(POOL) 카드만 판다 */
+export const CARD_PRICE = { dagger: 40, focus: 50, slash: 60, stab: 60 };
 export const START_DECK = { dagger: 4, slash: 4, stab: 3, focus: 2 };
 
 export const PAS = [

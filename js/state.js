@@ -26,6 +26,7 @@ export const state = {
   deck: [],
   discard: [],
   hand: Array(10).fill(null),
+  gold: 0, // 보유 골드 (game/gold.js). 런 동안 스테이지를 넘어 유지, 타이틀로 돌아가면(새로고침) 0
   cursedSlots: [], // 미스터리 이벤트로 저주 카드가 영구 고정된 슬롯 인덱스 (0~9)
   seenMysteries: [], // 현재 런에서 이미 등장한 미스터리 이벤트 ID 목록 ('curse' | 'remove' | 'roulette' | 'merchant')
   sel: null,
