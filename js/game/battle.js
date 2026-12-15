@@ -6,6 +6,7 @@ import { timing, firstSerialAfter, noteStepStart, chartOccurrences, doubleStateO
 import { jd, pop, ov, render, buildTrack, setMus, rsHtml, paintTrack } from '../ui/render.js';
 import { irisClose, irisOpen, wait } from '../ui/iris.js';
 import { startTutorial } from '../ui/tutorial.js';
+import { cardUseFx } from '../stage/cardFx.js';
 import { showReward, hideReward } from '../ui/reward.js';
 import { ensureRun, noteJudge, noteStageClear, promptRecord } from '../ui/leaderboard.js';
 
@@ -105,6 +106,7 @@ export function stacks(perf, g) {
 export function play(n, perf, se, g, isAccent) {
   const id = state.hand[state.sel];
   if (!id || id === 'curse') return;
+  cardUseFx(id, state.sel); // 날아가기·내려가기 연출 (보이기만 함, 판정은 이미 끝남)
   state.hand[state.sel] = null;
   drum(n, id, perf, se, g, isAccent);
   state.idleBeats = 0;
