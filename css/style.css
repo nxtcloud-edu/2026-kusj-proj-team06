@@ -558,14 +558,14 @@ html,body{background:#000}
 #tut.on .tut-spot{display:block}
 #tut.on.click .tut-spot{pointer-events:auto;cursor:pointer}
 @keyframes tutPulse{0%,100%{outline-color:#ffd43b;outline-offset:0}50%{outline-color:#fff;outline-offset:5px}}
-#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:15px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
+#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:22.5px;line-height:1.35;width:max-content;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
 #tut.on .tut-badge{display:block}
-#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:3px 10px;font-size:12px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
+#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:4px 13px;font-size:15.6px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
 body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
 /* 튜토리얼 패 안내(#tut.tip): 배지 아래에 넘기는 방법을 작게. 긴 문장은 화면 폭을 넘으면 줄바꿈 */
-#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box}
+#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box;padding:8px 14px}
 #tut.tip .tut-badge{white-space:normal;text-align:center}
-#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:2px;font-size:12px;font-weight:600;opacity:.7}
+#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:3px;font-size:15.6px;font-weight:600;opacity:.7}
 /* 튜토리얼: 적 카드를 기다리며 전투가 진행되는 동안(#tut.wait)은 클릭을 막지 않는다 (건너뛰기 버튼만 받음) */
 #tut.wait{pointer-events:none}
 #tut.wait #tutskip{pointer-events:auto}
@@ -667,6 +667,7 @@ body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
 #modesel .ms-btn{flex:1 1 260px;max-width:330px;display:flex;flex-direction:column;gap:8px;align-items:center;padding:22px 16px;border:4px solid #000;border-radius:0;color:#fff;cursor:pointer;box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 6px 0 #000;transition:transform .1s,filter .1s}
 #modesel .ms-btn b{font-size:clamp(18px,3vh,24px)}
 #modesel .ms-btn span{font-size:14px;opacity:.9}
+#modesel .ms-btn .ms-ctl{font-size:16px;font-weight:800;opacity:1;padding:3px 10px;background:rgba(0,0,0,.35);border-radius:4px}
 #modesel .ms-casual{background:linear-gradient(#3fa36b,#23704a)}
 #modesel .ms-hardcore{background:linear-gradient(#c0392b,#7a1d14)}
 #modesel .ms-btn.sel,#modesel .ms-btn:hover{transform:translateY(-4px);filter:brightness(1.15);outline:3px solid #ffd27a;outline-offset:3px}

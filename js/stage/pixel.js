@@ -53,17 +53,25 @@ export function textSprite(str, fs, col, o = {}) {
   return hit;
 }
 /* 도트 글자 찍기. 돌려주는 값 = 실제 줄 수 */
+/* 줄바꿈: words면 공백(단어) 단위로 나누고, 한 단어가 한 줄보다 길 때만 글자 단위로 끊는다. 아니면 글자 단위 */
+export function wrapText(width, str, mw, words) {
+  const L = [];
+  let cur = '';
+  const chars = s => { for (const ch of s) { if (cur && width(cur + ch) > mw) { L.push(cur); cur = ch; } else cur += ch; } };
+  if (!words) chars(String(str));
+  else for (const tok of String(str).split(/(?<= )/)) {
+    if (!cur || width((cur + tok).trimEnd()) <= mw) { if (width(tok.trimEnd()) > mw && !cur) chars(tok); else cur += tok; }
+    else { L.push(cur.trimEnd()); cur = ''; if (width(tok.trimEnd()) > mw) chars(tok); else cur = tok; }
+  }
+  L.push(cur.trimEnd());
+  return L;
+}
 export function pxText(g, str, x, y, fs, col, o = {}) {
   if (o.smooth) { // 도트 필터 없이 캔버스에 직접 그린다 (캔버스 변환 배율만큼 선명)
     const mw = o.w || 160, lh = o.lh || fs + 3, ml = o.lines || 1;
     g.save();
     g.font = (o.bold ? '700 ' : '') + fs + 'px ' + PXF; g.textBaseline = 'top'; g.fillStyle = col;
-    const L = [];
-    let cur = '';
-    for (const ch of String(str)) {
-      if (cur && g.measureText(cur + ch).width > mw) { L.push(cur); cur = ch; } else cur += ch;
-    }
-    L.push(cur);
+    const L = wrapText(s => g.measureText(s).width, str, mw, o.words);
     if (L.length > ml) { L.length = ml; L[ml - 1] = L[ml - 1].slice(0, -1) + '…'; }
     L.forEach((q, i) => g.fillText(q, x + (o.center ? (mw - g.measureText(q).width) / 2 : 0), y + i * lh));
     g.restore();

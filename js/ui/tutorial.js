@@ -15,7 +15,7 @@ import { isDeckOpen, openDeck } from './deck.js';
 import { render, pop } from './render.js';
 
 // 0 = 꺼짐, 1 = 덱 버튼 스포트라이트, 2 = 덱 창 열림(덮개 숨김), 5 = 패 안내(멈춘 채), 3 = 전투 진행하며 첫 적 카드 기다림, 4 = 적 카드 스포트라이트
-const HAND_TIP = '박자에 눌러 카드를 사용하세요. 패에 카드 10장이 넘으면 게임 오버입니다.';
+const HAND_TIP = '박자에 맞춰 키를 눌러 카드를 사용하세요. 패가 가득 차면 게임 오버입니다.';
 // 사나이 클럽(키보드만): 덱은 Enter, 적 카드는 그 칸의 숫자키로 진행
 const hard = () => state.playMode === 'hardcore';
 const slotKey = i => String((i + 1) % 10);
@@ -77,15 +77,19 @@ function place(el, text, where) {
   spot.style.height = (r.height + 2 * pad) + 'px';
   if (badge.textContent !== text) badge.textContent = text;
   const s = badge.style;
+  // 글자가 커졌으므로 배지는 줄바꿈하고, 대상 옆 남은 폭 / 화면 폭 안에서만 자란다
+  s.maxWidth = where === 'left' ? Math.max(160, r.left - pad - 14 - 8) + 'px' : (innerWidth - 16) + 'px';
   if (where === 'left') {
     s.left = 'auto';
     s.right = (innerWidth - r.left + pad + 14) + 'px';
-    s.top = (r.top + r.height / 2) + 'px';
+    const hh = badge.offsetHeight;
+    s.top = Math.max(8 + hh / 2, Math.min(innerHeight - 8 - hh / 2, r.top + r.height / 2)) + 'px';
     s.transform = 'translateY(-50%)';
   } else {
-    const up = r.top - pad - 14 > 48;
+    const hh = badge.offsetHeight, ww = badge.offsetWidth;
+    const up = r.top - pad - 14 - hh > 8;
     s.right = 'auto';
-    s.left = Math.max(8, Math.min(innerWidth - 8, r.left + r.width / 2)) + 'px';
+    s.left = Math.max(8 + ww / 2, Math.min(innerWidth - 8 - ww / 2, r.left + r.width / 2)) + 'px';
     s.top = (up ? r.top - pad - 14 : r.bottom + pad + 14) + 'px';
     s.transform = up ? 'translate(-50%,-100%)' : 'translate(-50%,0)';
   }

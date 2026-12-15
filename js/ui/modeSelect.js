@@ -7,8 +7,8 @@
 import { state } from '../state.js';
 
 const MODES = [
-  { id: 'casual', n: '겁쟁이들의 쉼터', d: '마우스 클릭으로도 카드를 쓸 수 있어요' },
-  { id: 'hardcore', n: '사나이 클럽', d: '키보드로만 카드를 씁니다' }
+  { id: 'casual', n: '겁쟁이들의 쉼터', ctl: '키보드 + 마우스', d: '마우스 클릭으로도 카드를 쓸 수 있어요' },
+  { id: 'hardcore', n: '사나이 클럽', ctl: '키보드', d: '키보드로만 카드를 씁니다' }
 ];
 let el = null, sel = 0, onPick = null;
 
@@ -33,7 +33,7 @@ function ensure() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', '플레이 모드 선택');
   el.innerHTML = '<div class="ms-box"><h2>모드를 고르세요</h2><div class="ms-list">' +
-    MODES.map((m, i) => '<button type="button" class="ms-btn ms-' + m.id + '" data-i="' + i + '" aria-label="' + m.n + ' · ' + m.d + '"><b>' + m.n + '</b></button>' /* 설명(m.d)은 화면에 표시하지 않고 스크린리더 이름에만 */).join('') +
+    MODES.map((m, i) => '<button type="button" class="ms-btn ms-' + m.id + '" data-i="' + i + '" aria-label="' + m.n + ' · ' + m.d + '"><b>' + m.n + '</b><span class="ms-ctl">조작: ' + m.ctl + '</span><span>' + m.d + '</span></button>').join('') +
     '</div><button type="button" class="ms-back">뒤로 (Esc)</button></div>';
   document.body.appendChild(el);
   el.querySelectorAll('.ms-btn').forEach(b => {
