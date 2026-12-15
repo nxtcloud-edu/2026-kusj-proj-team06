@@ -1,0 +1,186 @@
+/* ===== ESC 일시정지 메뉴 (전투 중) =====
+   메뉴: 게임 재개 / 볼륨 설정 / 키 바인딩(화면만, 실제 변경 기능은 추후).
+   멈추는 방법은 튜토리얼과 같다: 오디오 컨텍스트를 suspend하면 hT()(들리는 시각)가 멈춰서 박·턴·카드 보충·음원·리듬 판정이 모두 멈추고,
+   resume하면 같은 시각에서 이어지므로 음악과 판정 타이밍이 어긋나지 않는다.
+   그 밖에 main.js의 loop가 state.paused 동안 그리기·진행을 건너뛰고(화면 정지), CSS가 DOM 애니메이션을 멈춘다 (body.paused).
+   재개(버튼·ESC)는 3→2→1 카운트다운 뒤에 한다. 카운트다운 중에도 컨텍스트는 멈춘 채라 입력·MISS 판정이 생기지 않고, ESC를 누르면 다시 메뉴로 돌아간다.
+   state.paused: 메뉴·카운트다운 동안 true (sfx.js·ensureAudio가 이 동안 컨텍스트를 다시 켜지 않음). state.pauseOff: 멈춰 있던 시간 누적(ms) */
+import { state } from '../state.js';
+import { isDeckOpen } from './deck.js';
+import { tutorialActive } from './tutorial.js';
+
+const $ = id => document.getElementById(id);
+let el = null, view = 'main', counting = false, cdTimer = 0, pausedAt = 0;
+
+export const isPaused = () => !!state.paused;
+
+const KEYS = [
+  ['카드 슬롯 1~10', '1 2 3 4 5 6 7 8 9 0'],
+  ['간주 점프', 'Space'],
+  ['일시정지 / 재개', 'Esc']
+];
+
+function ensure() {
+  if (el) return;
+  el = document.createElement('div');
+  el.id = 'pausemenu';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', '일시정지');
+  el.innerHTML =
+    '<div class="pm-box">' +
+      '<div class="pm-view" data-v="main"><h2>일시정지</h2>' +
+        '<button type="button" class="pm-btn" id="pm-resume">게임 재개 (Esc)</button>' +
+        '<button type="button" class="pm-btn" id="pm-vol">볼륨 설정</button>' +
+        '<button type="button" class="pm-btn" id="pm-keys">키 바인딩</button>' +
+      '</div>' +
+      '<div class="pm-view" data-v="vol"><h2>볼륨 설정</h2>' +
+        '<label class="pm-row"><span>전체 음량</span><input type="range" id="pm-master" min="0" max="100" step="1"><output id="pm-master-v"></output></label>' +
+        '<label class="pm-row"><span>효과음</span><input type="range" id="pm-sfx" min="0" max="150" step="1"><output id="pm-sfx-v"></output></label>' +
+        '<button type="button" class="pm-btn pm-back">뒤로 (Esc)</button>' +
+      '</div>' +
+      '<div class="pm-view" data-v="keys"><h2>키 바인딩</h2>' +
+        '<ul class="pm-keys">' + KEYS.map(k => '<li><span>' + k[0] + '</span><kbd>' + k[1] + '</kbd><button type="button" disabled>변경</button></li>').join('') + '</ul>' +
+        '<p class="pm-note">키 변경은 추후 지원할 예정입니다.</p>' +
+        '<button type="button" class="pm-btn pm-back">뒤로 (Esc)</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pm-count" id="pm-count" aria-live="assertive"></div>';
+  document.body.appendChild(el);
+  $('pm-resume').onclick = startCountdown;
+  $('pm-vol').onclick = () => setView('vol');
+  $('pm-keys').onclick = () => setView('keys');
+  el.querySelectorAll('.pm-back').forEach(b => { b.onclick = () => setView('main'); });
+  $('pm-master').oninput = e => setMaster(+e.target.value);
+  $('pm-sfx').oninput = e => setSfx(+e.target.value);
+}
+
+function setView(v) {
+  view = v;
+  el.querySelectorAll('.pm-view').forEach(p => p.classList.toggle('on', p.dataset.v === v));
+  if (v === 'vol') {
+    $('pm-master').value = Math.round(state.masterVol * 100);
+    $('pm-sfx').value = Math.round(state.sfxGainVal * 100);
+    showVol();
+  }
+  const f = v === 'main' ? $('pm-resume') : v === 'vol' ? $('pm-master') : el.querySelector('[data-v="keys"] .pm-back');
+  if (f) f.focus();
+}
+
+function showVol() {
+  $('pm-master-v').textContent = Math.round(state.masterVol * 100) + '%';
+  $('pm-sfx-v').textContent = Math.round(state.sfxGainVal * 100) + '%';
+}
+
+/* 컨텍스트가 멈춰 있어도 다시 켜질 때 바로 이 값으로 들리도록, 예약된 변화를 지우고 지금 시각의 값으로 못박는다 */
+function setGain(node, v) {
+  if (!node || !state.ctx) return;
+  node.gain.cancelScheduledValues(state.ctx.currentTime);
+  node.gain.value = v; // 예약 변화를 지운 뒤 바로 대입 → 멈춰 있는 동안에도 즉시 바뀐다
+}
+function setMaster(p) {
+  state.masterVol = Math.max(0, Math.min(1, p / 100));
+  if (!state.muted) setGain(state.MG, state.masterVol);
+  showVol();
+}
+function setSfx(p) {
+  state.sfxGainVal = Math.max(0, Math.min(1.5, p / 100));
+  setGain(state.DB, state.sfxGainVal);
+  const s = $('sfxvol'), n = $('sfxvolv'); // 개발자 도구 슬라이더도 같이 맞춘다
+  if (s) s.value = Math.round(p);
+  if (n && document.activeElement !== n) n.value = Math.round(p);
+  showVol();
+}
+
+export function openPause() {
+  if (state.mode !== 'battle' || !state.trk) return;
+  ensure();
+  if (state.paused && el.classList.contains('show')) return; // 이미 메뉴가 떠 있음
+  state.paused = true;
+  pausedAt = performance.now();
+  document.body.classList.add('paused');
+  const c = state.ctx;
+  if (c && c.state === 'running') c.suspend().catch(() => {});
+  counting = false;
+  el.classList.remove('count');
+  el.classList.add('show');
+  setView('main');
+}
+
+function startCountdown() {
+  if (!state.paused || counting) return;
+  counting = true;
+  el.classList.add('count');
+  let n = 3;
+  // 3, 2, 1을 1초씩 보여 준 뒤 재개
+  const run = () => {
+    if (n === 0) { finish(); return; }
+    const c = $('pm-count');
+    c.textContent = n;
+    c.classList.remove('pop');
+    void c.offsetWidth;
+    c.classList.add('pop');
+    n--;
+    cdTimer = setTimeout(run, 1000);
+  };
+  run();
+}
+
+function cancelCountdown() {
+  clearTimeout(cdTimer);
+  counting = false;
+  el.classList.remove('count');
+  setView('main');
+}
+
+/* 멈춰 있던 시간만큼 performance.now 기준 값(적 모션·미터 번쩍임·방 효과 시계·런 시간)을 밀어 준다 */
+function shiftClocks(d) {
+  state.pauseOff = (state.pauseOff || 0) + d;
+  if (state.enemyFx && typeof state.enemyFx.at === 'number') state.enemyFx.at += d;
+  if (state.meterFlash && typeof state.meterFlash.at === 'number') state.meterFlash.at += d;
+  if (typeof state.enemyDown === 'number') state.enemyDown += d;
+  if (typeof state.enemyEnter === 'number') state.enemyEnter += d;
+  if (state.run && typeof state.run.startedAt === 'number') state.run.startedAt += d;
+}
+
+function finish() {
+  clearTimeout(cdTimer);
+  counting = false;
+  el.classList.remove('show', 'count');
+  shiftClocks(performance.now() - pausedAt);
+  document.body.classList.remove('paused');
+  const c = state.ctx;
+  let fb = 0;
+  const done = () => { clearTimeout(fb); if (!el.classList.contains('show')) state.paused = false; }; // 그 사이 다시 멈췄으면 그대로 둔다
+  // resume이 끝날 때까지 paused를 유지해 입력이 들어가지 않게 한다 (시계는 멈춘 시각 그대로 이어짐).
+  // resume 약속이 끝나지 않는 브라우저에서도 멈춘 채로 갇히지 않게 0.5초 뒤에는 풀어 준다
+  if (c && c.state === 'suspended') { fb = setTimeout(done, 500); c.resume().then(done, done); }
+  else done();
+}
+
+/* ESC 동작: 메뉴(메인) = 재개 카운트다운, 하위 화면 = 메인으로, 카운트다운 중 = 다시 일시정지 */
+function onEsc() {
+  if (counting) cancelCountdown();
+  else if (view !== 'main') setView('main');
+  else startCountdown();
+}
+
+/* 키 입력 (main.js keydown, 튜토리얼보다 앞). 일시정지 중에는 모든 키를 막고(메뉴 조작 키만 통과), 전투 중 ESC로 연다 */
+export function pauseKey(e) {
+  if (state.paused) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (!e.repeat) { if (el && el.classList.contains('show')) onEsc(); else openPause(); } // 재개 직후(오디오 켜는 중)면 다시 멈춤
+      return true;
+    }
+    const nav = el && el.contains(e.target) && !counting && (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.startsWith('Arrow'));
+    if (!nav) e.preventDefault();
+    return true;
+  }
+  if (e.key === 'Escape' && state.mode === 'battle' && state.trk && !isDeckOpen() && !tutorialActive()) {
+    e.preventDefault();
+    if (!e.repeat) openPause();
+    return true;
+  }
+  return false;
+}

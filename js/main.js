@@ -14,6 +14,7 @@ import { drawPxUI } from './stage/pxui.js';
 import { enemyAnimFrame } from './stage/enemyAnim.js';
 import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
 import { tutorialKey } from './ui/tutorial.js';
+import { pauseKey } from './ui/pause.js';
 import { rewardKey } from './ui/reward.js';
 import { leaderboardKey, openLeaderboard } from './ui/leaderboard.js';
 import { openModeSelect, modeKey, applyPlayMode } from './ui/modeSelect.js';
@@ -129,6 +130,7 @@ function autopilot(until = Infinity) {
 }
 let loopFrame = 0;
 function loop() {
+  if (state.paused) { requestAnimationFrame(loop); return; } // ESC 일시정지 (js/ui/pause.js): 진행·그리기 모두 건너뜀
   if (state.trk) {
     updLat();
     while (state.lvQ.length && state.lvQ[0][0] <= hT() + 0.02) {
@@ -226,7 +228,7 @@ function loop() {
     }
   }
   // 스테이지 방 꾸미기(움직이는 효과)와 플레이어 하단 도트 UI (js/stage/)
-  const tNow = performance.now() / 1000;
+  const tNow = (performance.now() - (state.pauseOff || 0)) / 1000; // 일시정지로 멈춰 있던 시간은 뺀다
   const fr = state.trk && (state.mode === 'battle' || state.mode === 'muted' || state.mode === 'finale') ? (vT() - state.trk.t0) / state.trk.dur : tNow * 1.5;
   roomFrame(tNow, fr);
   drawPxUI();
@@ -245,7 +247,7 @@ export function ensureAudio() {
     buildMix();
     state.timer = setInterval(schedTick, 25);
     requestAnimationFrame(loop);
-  } else if (state.ctx.state === 'suspended' && !state.tutPause) {
+  } else if (state.ctx.state === 'suspended' && !state.tutPause && !state.paused) {
     // 타이틀에서 입력 전에 만들어져 멈춰 있던 컨텍스트를 사용자 입력 때 다시 켠다
     state.ctx.resume();
   }
@@ -395,6 +397,7 @@ addEventListener('keydown', e => {
   if (leaderboardKey(e)) return; // 리더보드·기록 저장 창: Esc로 닫고 다른 키는 막음 (닉네임 칸 입력은 위에서 통과)
   if (titleKey(e)) return; // 타이틀: ↑↓로 버튼 이동
   if (rewardKey(e)) return; // 보상 카드 화면: 1~3으로 고르고 다른 키는 막음
+  if (pauseKey(e)) return; // ESC 일시정지 메뉴 (전투 중). 일시정지 중에는 키를 모두 막음
   if (tutorialKey(e)) return; // 튜토리얼 중: 키 입력 막음 (덱 창 Esc만 통과)
   // 덱 창이 열려 있으면: Esc로 닫기. 맵에서는 뒤의 캐릭터가 움직이지 않게 키를 막는다 (전투 입력은 그대로 받음)
   if (isDeckOpen()) {
@@ -431,7 +434,7 @@ addEventListener('keydown', e => {
 /* 마우스(터치) 클릭으로 카드 사용: 누른 칸의 숫자키와 똑같이 판정 (누르는 순간 pointerdown의 시각). 모든 스테이지.
    카드 그림은 #pxui 캔버스(클릭을 받지 않음)에 그려지고 DOM 칸(#hand .sl)은 자리만 잡고 있으므로, 칸 위치로 몇 번째 칸인지 찾는다 */
 $('playbox').addEventListener('pointerdown', e => {
-  if (e.button !== 0 || state.mode !== 'battle' || jumpActive()) return;
+  if (e.button !== 0 || state.mode !== 'battle' || state.paused || jumpActive()) return;
   if (state.playMode === 'hardcore') return; // 사나이 클럽: 카드는 키보드로만
   const els = document.querySelectorAll('#hand .sl');
   for (let i = 0; i < els.length; i++) {
