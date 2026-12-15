@@ -701,3 +701,14 @@ body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
 #resov .rr-extra{margin:0 0 14px}
 #resov .rr-extra .mut{font-size:12px;color:#c9c4e0}
 #resov .rr-extra .rs button{padding:6px 10px;font-size:13px;margin:2px}
+#lbov .lb-box{width:min(760px,100%)}
+#lbov .lb-tbl th[colspan]{border-bottom:1px solid rgba(255,210,122,.45)}
+#lbov .lb-tbl .lb-sub th{padding:3px 8px;font-size:11px}
+#lbov .lb-tbl td.gr{padding:3px 6px;min-width:34px}
+#lbov .lb-tbl td.tm{font-weight:700}
+#lbov .lb-gr{display:inline-block;height:24px;width:auto;vertical-align:middle;image-rendering:pixelated}
+#lbov .lb-stg{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 12px;flex-wrap:wrap}
+#lbov .lb-stg>span{width:100%;text-align:center;color:#b9b4d8;font-size:13px}
+#lbov .lb-stg>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;font-size:16px}
+#lbov .lb-stg i{font-style:normal;font-size:12px;color:#ffd27a}
+#lbov .lb-stg .lb-gr{height:30px}

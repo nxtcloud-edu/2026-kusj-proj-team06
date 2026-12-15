@@ -1,9 +1,19 @@
-/* ===== 리더보드 (스테이지 진척도 · 최대 콤보 · Perfect 수) ===== */
-import { STAGE_DEFS, S, CUR } from '../config.js';
+/* ===== 리더보드 (스테이지별 등급 · 합산 점수 · 합산 클리어 시간) =====
+   기록 한 줄 = 한 번의 플레이: 스테이지 1~4의 등급·점수·시간 + 합산 점수 + 합산 클리어 시간.
+   스테이지 기록은 스테이지를 마칠 때 game/stageRec.js가 state.run.stages에 쌓고, 점수는 rank.js(데미지 × 등급 배율)로 계산한 값이다.
+   정렬: 합산 점수 내림차순, 같으면 합산 클리어 시간 오름차순 (시간에 따른 점수 보너스는 없음).
+   등록은 게임 종료(보스 클리어·패배) 때 결과창의 [기록 등록]에서만, 플레이 모드에서만 (개발 모드는 등록·갱신 불가).
+   저장은 localStorage(난이도별). 서버·DB 연동은 추후.
+   예전 형식(진척도·최대 콤보·Perfect)의 기록은 등급·시간 정보가 없어 새 표에 맞출 수 없으므로 읽지도 지우지도 않는다 (키 beatHand.leaderboard 그대로 둠). */
+import { STAGE_DEFS } from '../config.js';
 import { state } from '../state.js';
+import { compareRuns, fmtTime } from '../game/rank.js';
+import { gradeDataUrl } from './gradeBadge.js';
 
-const KEY = 'beatHand.leaderboard';
+const KEY = 'beatHand.leaderboard.v2';
+const NAME_KEY = 'beatHand.leaderboard.lastName';
 const MAX = 10;
+const STAGES = STAGE_DEFS.length; // 표시하는 스테이지 수 (1~4)
 let modal = null, highlight = null, tab = 'casual';
 
 export const LB_MODES = [
@@ -16,7 +26,7 @@ const modeName = id => (LB_MODES.find(m => m.id === id) || LB_MODES[0]).n;
 
 /* --- 런 기록 --- */
 export function ensureRun() {
-  if (!state.run) state.run = { maxCombo: 0, perfect: 0, cleared: [], startedAt: Date.now() };
+  if (!state.run) state.run = { maxCombo: 0, perfect: 0, cleared: [], stages: [], startedAt: Date.now() };
   return state.run;
 }
 
@@ -31,44 +41,37 @@ export function noteStageClear(node) {
   if (!r.cleared.includes(node)) r.cleared.push(node);
 }
 
-/* --- 점수 --- */
+/* --- 기록 만들기: 이번 플레이에서 달성한 스테이지별 등급·점수·시간을 그대로 옮긴다 (없는 스테이지는 null, 값을 만들어 넣지 않음) --- */
 function snapshot(allClear) {
-  const r = ensureRun(), total = STAGE_DEFS.length;
-  const cleared = allClear ? total : Math.min(total, r.cleared.length);
-  const hpRatio = state.maxHp ? Math.max(0, Math.min(1, (state.maxHp - Math.max(0, state.hp)) / state.maxHp)) : 0;
-  const ratio = allClear ? 0 : Math.max(0, Math.min(1, ((state.si || 0) + hpRatio) / Math.max(1, S.length)));
-  const progressScore = allClear ? total * 10000 : cleared * 10000 + Math.round(ratio * 5000);
-  const comboScore = r.maxCombo * 50, perfectScore = r.perfect * 100;
+  const r = ensureRun();
+  const stages = Array.from({ length: STAGES }, () => null);
+  for (const s of r.stages || []) {
+    const i = (s.no | 0) - 1;
+    if (i >= 0 && i < STAGES) stages[i] = { grade: s.grade, score: s.score, timeMs: s.timeMs };
+  }
+  let totalScore = 0, totalTimeMs = 0;
+  for (const s of stages) if (s) { totalScore += s.score; totalTimeMs += s.timeMs; }
   return {
+    v: 2,
     id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
     mode: state.playMode || 'casual',
     allClear: !!allClear,
-    stageNo: CUR.no,
-    boss: !!CUR.boss,
-    cleared,
-    ratio,
-    progress: cleared + ratio,
-    maxCombo: r.maxCombo,
-    perfect: r.perfect,
-    progressScore,
-    comboScore,
-    perfectScore,
-    totalScore: progressScore + comboScore + perfectScore,
+    stages,
+    totalScore,
+    totalTimeMs,
     at: Date.now()
   };
 }
 
-export const compareEntries = (a, b) =>
-  b.totalScore - a.totalScore ||
-  b.progress - a.progress ||
-  b.maxCombo - a.maxCombo ||
-  b.perfect - a.perfect ||
-  a.at - b.at;
+/* 정렬: 합산 점수 내림차순 → 합산 클리어 시간 오름차순 → 먼저 등록한 기록 */
+export const compareEntries = (a, b) => compareRuns(a, b) || a.at - b.at;
+
+const validEntry = e => e && e.v === 2 && Array.isArray(e.stages) && typeof e.totalScore === 'number' && typeof e.totalTimeMs === 'number';
 
 function loadAll() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(v) ? v.filter(e => e && typeof e.totalScore === 'number') : [];
+    return Array.isArray(v) ? v.filter(validEntry) : [];
   } catch (_) {
     return [];
   }
@@ -100,8 +103,10 @@ function esc(s) {
 
 const fmt = n => Math.round(n).toLocaleString('ko-KR');
 
-export const progressLabel = e =>
-  e.allClear ? 'ALL CLEAR' : (e.boss ? 'Boss' : 'Stage ' + e.stageNo) + ' - ' + Math.round(e.ratio * 100) + '%';
+/* 스테이지 한 칸: 결과창과 같은 등급 이미지 (실패 = F), 도달하지 않았으면 '-' */
+const gradeCell = s => (s
+  ? '<img class="lb-gr" src="' + gradeDataUrl(s.grade, 4) + '" alt="' + esc(s.grade) + '" title="' + esc(s.grade) + ' · ' + fmt(s.score) + '점 · ' + fmtTime(s.timeMs) + '">'
+  : '-');
 
 /* --- 모달 (닉네임 입력 / 리더보드 표) --- */
 function ensureModal() {
@@ -143,11 +148,10 @@ export function promptRecord(allClear, onDone) {
   modal.setAttribute('aria-label', '기록 저장');
   modal.firstElementChild.innerHTML = [
     '<h2>' + (allClear ? '🏆 ALL CLEAR!' : '💀 GAME OVER') + '</h2>',
+    '<div class="lb-stg"><span>클리어 스테이지</span>' + e.stages.map((s, i) => '<div><i>' + (i + 1) + '</i>' + gradeCell(s) + '</div>').join('') + '</div>',
     '<div class="lb-sum">',
-    '  <div><span>진척도</span><b>' + esc(progressLabel(e)) + '</b><i>' + fmt(e.progressScore) + '</i></div>',
-    '  <div><span>최대 콤보</span><b>' + e.maxCombo + '</b><i>' + fmt(e.comboScore) + '</i></div>',
-    '  <div><span>Perfect</span><b>' + e.perfect + '</b><i>' + fmt(e.perfectScore) + '</i></div>',
-    '  <div class="lb-total"><span>총점</span><b>' + fmt(e.totalScore) + '</b></div>',
+    '  <div class="lb-total"><span>합산 점수</span><b>' + fmt(e.totalScore) + '</b></div>',
+    '  <div class="lb-total"><span>합산 클리어 시간</span><b>' + fmtTime(e.totalTimeMs) + '</b></div>',
     '</div>',
     '<label class="lb-name">닉네임 <input type="text" id="lbname" maxlength="12" autocomplete="off" spellcheck="false" placeholder="PLAYER"></label>',
     '<div class="lb-btns"><button type="button" id="lbsave">기록 저장</button> <button type="button" id="lbskip">저장 안 함</button></div>'
@@ -156,13 +160,13 @@ export function promptRecord(allClear, onDone) {
   modal.classList.add('show');
   const inp = modal.querySelector('#lbname');
   try {
-    inp.value = localStorage.getItem(KEY + '.lastName') || '';
+    inp.value = localStorage.getItem(NAME_KEY) || '';
   } catch (_) {}
 
   const save = () => {
     const name = (inp.value || '').trim().slice(0, 12) || 'PLAYER';
     try {
-      localStorage.setItem(KEY + '.lastName', name);
+      localStorage.setItem(NAME_KEY, name);
     } catch (_) {}
     e.name = name;
     const all = loadAll();
@@ -209,13 +213,12 @@ export function openLeaderboard(hl, mode) {
         '<tr' + (e.id === highlight ? ' class="me"' : '') + '>',
         '<td class="rk">' + (i + 1) + '</td>',
         '<td class="nm">' + esc(e.name || 'PLAYER') + '</td>',
-        '<td>' + esc(progressLabel(e)) + '</td>',
-        '<td>' + e.maxCombo + '</td>',
-        '<td>' + e.perfect + '</td>',
+        Array.from({ length: STAGES }, (_, k) => '<td class="gr">' + gradeCell(e.stages[k]) + '</td>').join(''),
         '<td class="sc">' + fmt(e.totalScore) + '</td>',
+        '<td class="tm">' + fmtTime(e.totalTimeMs) + '</td>',
         '</tr>'
       ].join('')).join('')
-    : '<tr><td colspan="6" class="lb-empty">아직 기록이 없습니다</td></tr>';
+    : '<tr><td colspan="' + (4 + STAGES) + '" class="lb-empty">아직 기록이 없습니다</td></tr>';
 
   const out = highlight && !list.some(e => e.id === highlight)
     ? '<p class="lb-out">이번 기록은 10위 안에 들지 못했습니다</p>'
@@ -230,11 +233,14 @@ export function openLeaderboard(hl, mode) {
     ? ' <button type="button" id="lbreset" class="lb-danger">기록 초기화</button>'
     : '';
 
+  // 머리글: 클리어 스테이지는 위에 통합 제목, 아래에 스테이지 1·2·3·4
+  const head = '<thead><tr><th rowspan="2">순위</th><th rowspan="2">닉네임</th><th colspan="' + STAGES + '">클리어 스테이지</th><th rowspan="2">합산 점수</th><th rowspan="2">합산 클리어 시간</th></tr>' +
+    '<tr class="lb-sub">' + Array.from({ length: STAGES }, (_, k) => '<th>' + (k + 1) + '</th>').join('') + '</tr></thead>';
+
   modal.firstElementChild.innerHTML = [
     '<h2>🏆 리더보드</h2>',
     '<div class="lb-tabs" role="tablist">' + tabsHtml + '</div>',
-    '<table class="lb-tbl"><thead><tr><th>순위</th><th>닉네임</th><th>진척도</th><th>최대 콤보</th><th>Perfect</th><th>총점</th></tr></thead>',
-    '<tbody>' + rows + '</tbody></table>',
+    '<table class="lb-tbl">' + head + '<tbody>' + rows + '</tbody></table>',
     out,
     '<div class="lb-btns"><button type="button" id="lbclose">닫기 (Esc)</button>' + resetBtnHtml + '</div>'
   ].join('');
