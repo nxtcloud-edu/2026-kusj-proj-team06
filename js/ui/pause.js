@@ -10,6 +10,7 @@ import { isDeckOpen } from './deck.js';
 import { tutorialActive } from './tutorial.js';
 import { saveSettings } from '../settings.js';
 import { refreshTitleBgmVolume } from '../audio/titleAudio.js';
+import { ACTIONS, getKey, keyName, isKey, setKey, resetKeys, isDefault, onKeysChange } from '../keys.js';
 
 const $ = id => document.getElementById(id);
 let el = null, view = 'main', counting = false, cdTimer = 0, pausedAt = 0;
@@ -17,11 +18,8 @@ let standalone = false, onSettingsClose = null; // 메인 화면에서 연 설�
 
 export const isPaused = () => !!state.paused;
 
-const KEYS = [
-  ['카드 슬롯 1~10', '1 2 3 4 5 6 7 8 9 0'],
-  ['간주 점프', 'Space'],
-  ['일시정지 / 재개', 'Esc']
-];
+const KEY_NOTE = '변경할 항목의 [변경]을 누른 뒤 새 키를 누르세요. (Esc = 취소)';
+let capAction = null, keyMsg = KEY_NOTE; // 키 지정 대기 중인 동작, 안내·오류 문구
 
 function ensure() {
   if (el) return;
@@ -33,24 +31,25 @@ function ensure() {
   el.innerHTML =
     '<div class="pm-box">' +
       '<div class="pm-view" data-v="main"><h2>일시정지</h2>' +
-        '<button type="button" class="pm-btn" id="pm-resume">게임 재개 (Esc)</button>' +
+        '<button type="button" class="pm-btn" id="pm-resume">게임 재개 (<span class="pm-esc">Esc</span>)</button>' +
         '<button type="button" class="pm-btn" id="pm-vol">볼륨 설정</button>' +
         '<button type="button" class="pm-btn" id="pm-keys">키 바인딩</button>' +
       '</div>' +
       '<div class="pm-view" data-v="set"><h2>설정</h2>' +
         '<button type="button" class="pm-btn" id="pm-s-vol">볼륨 설정</button>' +
         '<button type="button" class="pm-btn" id="pm-s-keys">키 바인딩</button>' +
-        '<button type="button" class="pm-btn" id="pm-s-close">닫기 (Esc)</button>' +
+        '<button type="button" class="pm-btn" id="pm-s-close">닫기 (<span class="pm-esc">Esc</span>)</button>' +
       '</div>' +
       '<div class="pm-view" data-v="vol"><h2>볼륨 설정</h2>' +
         '<label class="pm-row"><span>전체 음량</span><input type="range" id="pm-master" min="0" max="100" step="1"><output id="pm-master-v"></output></label>' +
         '<label class="pm-row"><span>효과음</span><input type="range" id="pm-sfx" min="0" max="150" step="1"><output id="pm-sfx-v"></output></label>' +
-        '<button type="button" class="pm-btn pm-back">뒤로 (Esc)</button>' +
+        '<button type="button" class="pm-btn pm-back">뒤로 (<span class="pm-esc">Esc</span>)</button>' +
       '</div>' +
       '<div class="pm-view" data-v="keys"><h2>키 바인딩</h2>' +
-        '<ul class="pm-keys">' + KEYS.map(k => '<li><span>' + k[0] + '</span><kbd>' + k[1] + '</kbd><button type="button" disabled>변경</button></li>').join('') + '</ul>' +
-        '<p class="pm-note">키 변경은 추후 지원할 예정입니다.</p>' +
-        '<button type="button" class="pm-btn pm-back">뒤로 (Esc)</button>' +
+        '<ul class="pm-keys" id="pm-keylist"></ul>' +
+        '<p class="pm-note" id="pm-keynote" role="status" aria-live="polite"></p>' +
+        '<button type="button" class="pm-btn" id="pm-keyreset">기본 키로 초기화</button>' +
+        '<button type="button" class="pm-btn pm-back">뒤로 (<span class="pm-esc">Esc</span>)</button>' +
       '</div>' +
     '</div>' +
     '<div class="pm-count" id="pm-count" aria-live="assertive"></div>';
@@ -64,19 +63,82 @@ function ensure() {
   el.querySelectorAll('.pm-back').forEach(b => { b.onclick = () => setView(home()); });
   $('pm-master').oninput = e => setMaster(+e.target.value);
   $('pm-sfx').oninput = e => setSfx(+e.target.value);
+  $('pm-keylist').onclick = e => {
+    const b = e.target.closest('button[data-a]');
+    if (b) startCapture(b.dataset.a);
+  };
+  $('pm-keyreset').onclick = () => {
+    capAction = null;
+    resetKeys();
+    keyMsg = '기본 키로 되돌렸습니다.';
+    renderKeys();
+  };
+  onKeysChange(() => { if (el && view === 'keys') renderKeys(); });
+}
+
+/* ===== 키 바인딩 화면 (타이틀·일시정지 공용, 값은 js/keys.js) ===== */
+function renderKeys() {
+  $('pm-keylist').innerHTML = ACTIONS.map(a =>
+    '<li' + (capAction === a.id ? ' class="cap"' : '') + '><span>' + a.name + '</span><kbd>' + (capAction === a.id ? '키를 누르세요…' : keyName(getKey(a.id))) + '</kbd>' +
+    '<button type="button" data-a="' + a.id + '" aria-label="' + a.name + ' 키 변경">' + (capAction === a.id ? '대기 중' : '변경') + '</button></li>').join('');
+  $('pm-keynote').textContent = keyMsg;
+  $('pm-keyreset').disabled = isDefault();
+  refreshEsc();
+}
+
+function startCapture(id) {
+  capAction = id;
+  keyMsg = '"' + ACTIONS.find(a => a.id === id).name + '"에 지정할 키를 누르세요. (Esc = 취소)';
+  renderKeys();
+  const b = $('pm-keylist').querySelector('button[data-a="' + id + '"]');
+  if (b) b.focus();
+}
+
+/* 키 지정 대기 중인 입력 (설정창·일시정지 메뉴의 키 처리보다 먼저). 처리했으면 true */
+function captureKey(e) {
+  if (!capAction) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return true;
+  const id = capAction;
+  if (e.key === 'Escape') {
+    capAction = null;
+    keyMsg = KEY_NOTE;
+  } else {
+    const r = setKey(id, e.code);
+    if (r.ok) {
+      capAction = null;
+      keyMsg = '변경했습니다. ' + KEY_NOTE;
+    } else {
+      keyMsg = r.msg + ' 다른 키를 누르세요. (Esc = 취소)';
+    }
+  }
+  renderKeys();
+  const b = capAction ? null : $('pm-keylist').querySelector('button[data-a="' + id + '"]');
+  if (b) b.focus();
+  return true;
+}
+
+/* "(Esc)" 안내 글자: 일시정지 중에는 지정한 일시정지 키, 메인 화면 설정창은 Esc */
+function refreshEsc() {
+  const n = standalone ? 'Esc' : keyName(getKey('pause'));
+  el.querySelectorAll('.pm-esc').forEach(s => { s.textContent = n; });
 }
 
 const home = () => (standalone ? 'set' : 'main');
 
 function setView(v) {
   view = v;
+  capAction = null;
+  keyMsg = KEY_NOTE;
   el.querySelectorAll('.pm-view').forEach(p => p.classList.toggle('on', p.dataset.v === v));
   if (v === 'vol') {
     $('pm-master').value = Math.round(state.masterVol * 100);
     $('pm-sfx').value = Math.round(state.sfxGainVal * 100);
     showVol();
   }
-  const f = v === 'main' ? $('pm-resume') : v === 'set' ? $('pm-s-vol') : v === 'vol' ? $('pm-master') : el.querySelector('[data-v="keys"] .pm-back');
+  if (v === 'keys') renderKeys(); else refreshEsc();
+  const f = v === 'main' ? $('pm-resume') : v === 'set' ? $('pm-s-vol') : v === 'vol' ? $('pm-master') : (el.querySelector('[data-v="keys"] button[data-a]') || el.querySelector('[data-v="keys"] .pm-back'));
   if (f) f.focus();
 }
 
@@ -132,6 +194,7 @@ function closeSettings() {
 /* 메인 화면 설정창의 키 입력 (main.js keydown 맨 앞). Esc = 한 단계 뒤로, 맨 위에서는 닫기 */
 export function settingsKey(e) {
   if (!standalone) return false;
+  if (captureKey(e)) return true;
   if (e.key === 'Escape') {
     e.preventDefault();
     if (!e.repeat) { if (view === 'set') closeSettings(); else setView('set'); }
@@ -218,7 +281,8 @@ function onEsc() {
 /* 키 입력 (main.js keydown, 튜토리얼보다 앞). 일시정지 중에는 모든 키를 막고(메뉴 조작 키만 통과), 전투 중 ESC로 연다 */
 export function pauseKey(e) {
   if (state.paused) {
-    if (e.key === 'Escape') {
+    if (captureKey(e)) return true;
+    if (e.key === 'Escape' || isKey('pause', e)) {
       e.preventDefault();
       if (!e.repeat) { if (el && el.classList.contains('show')) onEsc(); else openPause(); } // 재개 직후(오디오 켜는 중)면 다시 멈춤
       return true;
@@ -227,7 +291,7 @@ export function pauseKey(e) {
     if (!nav) e.preventDefault();
     return true;
   }
-  if (e.key === 'Escape' && state.mode === 'battle' && state.trk && !isDeckOpen() && !tutorialActive()) {
+  if (isKey('pause', e) && state.mode === 'battle' && state.trk && !isDeckOpen() && !tutorialActive()) {
     e.preventDefault();
     if (!e.repeat) openPause();
     return true;

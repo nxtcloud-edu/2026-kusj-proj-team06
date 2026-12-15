@@ -16,6 +16,7 @@ import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
 import { tutorialKey } from './ui/tutorial.js';
 import { pauseKey, openSettings, settingsKey } from './ui/pause.js';
 import { loadSettings, saveSettings } from './settings.js';
+import { isKey, slotFromEvent, keyName, getKey, onKeysChange } from './keys.js';
 import { rewardKey } from './ui/reward.js';
 import { leaderboardKey, openLeaderboard } from './ui/leaderboard.js';
 import { openModeSelect, modeKey, applyPlayMode } from './ui/modeSelect.js';
@@ -87,7 +88,7 @@ function updItemBar() {
   const el = $('itembar');
   if (!el) return;
   const n = (state.items || {}).jump || 0, it = ITEMS.jump;
-  const tx = jumpActive() ? it.i + ' ' + it.n + ' 중… (키 입력 무시)' : n ? it.i + ' ' + it.n + ' ×' + n + ' (Space)' : '';
+  const tx = jumpActive() ? it.i + ' ' + it.n + ' 중… (키 입력 무시)' : n ? it.i + ' ' + it.n + ' ×' + n + ' (' + keyName(getKey('jump')) + ')' : '';
   if (tx === itemBarText) return;
   itemBarText = tx;
   el.textContent = tx;
@@ -324,11 +325,9 @@ function setLat(v) {
   if (document.activeElement !== $('latv')) $('latv').value = v;
 }
 
+/* 눌린 키가 가리키는 카드 슬롯 (0~9). 키 지정은 설정(js/keys.js)에서 바꾼 값 (기본 1 2 … 9 0) */
 function slotFromKeyEvent(e) {
-  const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || '');
-  if (m) return (+m[1] + 9) % 10;
-  if (/^[0-9]$/.test(e.key)) return (+e.key + 9) % 10;
-  return -1;
+  return slotFromEvent(e);
 }
 
 /* HTML 인라인 onclick 호환용 전역 바인딩 */
@@ -349,6 +348,7 @@ initDeckUI();
 initDevPanel(); // 개발자 도구 사이드 패널 (숨기기/보이기)
 document.body.classList.add('pxui-on'); // 플레이어 하단 UI = 도트 UI (모든 스테이지 공통, js/stage/pxui.js)
 setRoomTheme(STAGE_DEFS[CUR.idx].theme);
+onKeysChange(() => { render(); }); // 키 설정이 바뀌면 카드 칸의 키 표시·안내 문구도 바로 갱신
 initTitle({ ensureAudio });
 runIntro();
 
@@ -423,7 +423,7 @@ addEventListener('keydown', e => {
     return;
   }
   // Space = 아이템 '간주 점프' 사용
-  if (e.code === 'Space' && state.mode === 'battle') {
+  if (isKey('jump', e) && state.mode === 'battle') {
     e.preventDefault();
     if (!e.repeat) useJump();
     return;
