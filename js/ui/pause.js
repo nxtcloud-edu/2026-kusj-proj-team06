@@ -7,7 +7,7 @@
    state.paused: 메뉴·카운트다운 동안 true (sfx.js·ensureAudio가 이 동안 컨텍스트를 다시 켜지 않음). state.pauseOff: 멈춰 있던 시간 누적(ms) */
 import { state } from '../state.js';
 import { isDeckOpen } from './deck.js';
-import { tutorialActive } from './tutorial.js';
+import { tutorialBlocksPause } from './tutorial.js';
 import { saveSettings } from '../settings.js';
 import { refreshTitleBgmVolume } from '../audio/titleAudio.js';
 import { ACTIONS, getKey, keyName, isKey, setKey, resetKeys, isDefault, onKeysChange } from '../keys.js';
@@ -291,7 +291,7 @@ export function pauseKey(e) {
     if (!nav) e.preventDefault();
     return true;
   }
-  if (isKey('pause', e) && state.mode === 'battle' && state.trk && !isDeckOpen() && !tutorialActive()) {
+  if (isKey('pause', e) && state.mode === 'battle' && state.trk && !isDeckOpen() && !tutorialBlocksPause()) {
     e.preventDefault();
     if (!e.repeat) openPause();
     return true;

@@ -38,6 +38,9 @@ function nextNoteAfter(t) {
 
 export const isTutorialDone = () => !!state.isTutorialDone; // 메모리에만 (게임을 다시 켜면 초기화)
 export const tutorialActive = () => step > 0;
+/* 일시정지(ui/pause.js)를 막아야 하는 단계: 튜토리얼이 스스로 전투를 멈춰 둔 단계(1·2·4·5)만.
+   3단계(적 카드를 기다리며 전투가 평소처럼 진행)는 일반 전투와 같으므로 일시정지할 수 있다 */
+export const tutorialBlocksPause = () => step > 0 && step !== 3;
 window.resetTutorial = () => { state.isTutorialDone = false; };
 
 /* 전투 일시정지/재개. state.tutPause가 켜져 있으면 효과음(sfx.js)·ensureAudio가 컨텍스트를 다시 켜지 않는다 */
