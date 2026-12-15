@@ -1,6 +1,7 @@
 import { $, C, POOL, ITEMS } from '../config.js';
 import { shuffle, state } from '../state.js';
 import { cardSprite } from '../stage/card.js';
+import { getKey, keyName } from '../keys.js';
 
 /* ===== 상점 화면 (indicator/ 시안: shop_preview.png · layout.json) =====
    배경 = indicator/shop_bg.png (시안 그대로, 상인이 움직일 때 비치던 가장자리만 지운 사본). 그 위에
@@ -26,7 +27,7 @@ export function openShop(done) {
   $('shgrid').innerHTML = items.map((id, i) => {
     if (id.startsWith('item:')) {
       const it = ITEMS[id.slice(5)];
-      return '<button type="button" class="sh-item sh-thing" data-i="' + i + '" aria-label="' + it.n + ' · ' + it.t + '" title="' + it.x + '">' +
+      return '<button type="button" class="sh-item sh-thing" data-i="' + i + '" aria-label="' + it.n + ' · ' + it.t + '" title="' + it.x.replace('Space', keyName(getKey('jump'))) + '">' +
         '<span class="sh-tile"><span class="sh-ico">' + it.i + '</span><b>' + it.n + '</b><em>' + it.t + '</em></span><span class="sh-price">무료</span></button>';
     }
     const d = C[id];
@@ -89,7 +90,7 @@ function activate() {
     state.items[k] = (state.items[k] || 0) + 1;
     const el = $('shgrid').querySelector('[data-i="' + sel + '"]');
     if (el) { el.classList.add('sold'); el.querySelector('.sh-price').textContent = '구매 완료'; }
-    return toast(it.i + ' ' + it.n + ' 구매! (보유 ' + state.items[k] + '개) — 전투 중 Space로 사용');
+    return toast(it.i + ' ' + it.n + ' 구매! (보유 ' + state.items[k] + '개) — 전투 중 ' + keyName(getKey('jump')) + ' 키로 사용');
   }
   const t = $('shtoast');
   t.textContent = '🚧 ' + C[id].n + ' — 구매는 아직 준비 중입니다';

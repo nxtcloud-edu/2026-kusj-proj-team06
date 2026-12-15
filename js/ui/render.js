@@ -3,6 +3,10 @@ import { updateDeckUI } from './deck.js';
 import { state, getPreviewDamage, intro, hasAnyStem, hasCustomFinale, getActiveChart, activeBpm, noteCycle, patternRound, enemyBeatsOf, isEnemyBeat, strikeCount } from '../state.js';
 import { chartOccurrences, isDoubleBeat, doubleStateOf } from '../game/timing.js';
 import { setEnemyAnim } from '../stage/enemyAnim.js';
+import { isDefaultSlots, slotKeyCap, slotKeyName } from '../keys.js';
+/* 안내 문구의 카드 키 이름: 기본이면 '숫자키', 바꿨으면 '지정한 키' */
+const KW = () => (isDefaultSlots() ? '숫자키' : '지정한 키');
+const KR = () => (isDefaultSlots() ? '숫자키(1~0)' : '지정한 키(' + slotKeyName(0) + '~' + slotKeyName(9) + ')');
 
 export function jd(t, k) {
   const e = $('judge');
@@ -76,10 +80,10 @@ export function phase() {
     // 적 공격 패턴 라운드: 적 박 위치가 사이클마다 바뀜
     if (eb.includes(p)) return ['enemy', '⚔ 적 공격! 헛박 ' + strikeCount() + '장 · 헛박 카드도 박자에 맞춰 내서 치우세요'];
     const k = p - eb.filter(x => x < p).length;
-    return ['play', '▶ 플레이어 ' + (k + 1) + '/' + PL + U + ' · 박자에 맞춰 숫자키 · 다음 적 공격: ' +
+    return ['play', '▶ 플레이어 ' + (k + 1) + '/' + PL + U + ' · 박자에 맞춰 ' + KW() + ' · 다음 적 공격: ' +
       (eb.find(x => x > p) != null ? (eb.find(x => x > p) - p) + U + ' 뒤' : '다음 사이클') + cHint];
   }
-  if (p < PL) return ['play', '▶ 플레이어 ' + (p + 1) + '/' + PL + U + ' · 박자에 맞춰 숫자키' + cHint];
+  if (p < PL) return ['play', '▶ 플레이어 ' + (p + 1) + '/' + PL + U + ' · 박자에 맞춰 ' + KW() + cHint];
   return ['enemy', '⚔ 적 차례 ' + (p - PL + 1) + '/' + state.EB + U + ' · 내 패는 보관 중(' + (state.stash ? state.stash.filter(Boolean).length : 0) + '장). 헛박 카드를 박자에 맞춰 지우세요'];
 }
 
@@ -93,8 +97,8 @@ export function detail() {
   }
   if (i < 0) return [
     state.mode === 'battle' && state.trk && !patternRound() && isEnemyBeat(state.lastL)
-      ? '<b>적이 꽂은 헛박 카드</b> <small>· 헛박 카드의 숫자키를 박자에 맞춰 눌러 삭제. 못 지운 카드는 내 패가 돌아올 때 남습니다.</small>'
-      : '<small>박자에 맞춰 숫자키(1~0)를 누르면 해당 슬롯의 카드를 즉시 사용합니다.</small>',
+      ? '<b>적이 꽂은 헛박 카드</b> <small>· 헛박 카드의 ' + KW() + '를 박자에 맞춰 눌러 삭제. 못 지운 카드는 내 패가 돌아올 때 남습니다.</small>'
+      : '<small>박자에 맞춰 ' + KR() + '를 누르면 해당 슬롯의 카드를 즉시 사용합니다.</small>',
     -1
   ];
   const d = C[state.hand[i]];
@@ -175,9 +179,9 @@ export function render() {
   $('dt').innerHTML = dt[0];
   $('hand').innerHTML = state.hand.map((c, i) => {
     const sc = (dt[1] === i ? ' spot' : '');
-    if (!c) return '<div class="sl em' + sc + '"><u>' + ((i + 1) % 10) + '</u></div>';
+    if (!c) return '<div class="sl em' + sc + '"><u>' + slotKeyCap(i) + '</u></div>';
     const d = C[c];
-    return '<div class="sl' + (c === 'noise' || PEN(c) ? ' nz' : '') + sc + '" data-c="' + c + '"><u>' + ((i + 1) % 10) + '</u><b>' + d.n + '</b><em>' + d.t + '</em></div>';
+    return '<div class="sl' + (c === 'noise' || PEN(c) ? ' nz' : '') + sc + '" data-c="' + c + '"><u>' + slotKeyCap(i) + '</u><b>' + d.n + '</b><em>' + d.t + '</em></div>';
   }).join('');
   updateDeckUI();
 }

@@ -13,14 +13,15 @@ import { hT } from '../audio/engine.js';
 import { chartOccurrences } from '../game/timing.js';
 import { isDeckOpen, openDeck } from './deck.js';
 import { render, pop } from './render.js';
+import { slotKeyName, slotFromEvent } from '../keys.js';
 
 // 0 = 꺼짐, 1 = 덱 버튼 스포트라이트, 2 = 덱 창 열림(덮개 숨김), 5 = 패 안내(멈춘 채), 3 = 전투 진행하며 첫 적 카드 기다림, 4 = 적 카드 스포트라이트
 const HAND_TIP = '박자에 맞춰 키를 눌러 카드를 사용하세요. 패가 가득 차면 게임 오버입니다.';
 // 사나이 클럽(키보드만): 덱은 Enter, 적 카드는 그 칸의 숫자키로 진행
 const hard = () => state.playMode === 'hardcore';
-const slotKey = i => String((i + 1) % 10);
+const slotKey = i => slotKeyName(i); // 설정에서 지정한 키 이름 (기본: 그 칸의 숫자)
 const DECK_TIP = () => hard() ? 'Enter를 눌러 내 덱을 확인하세요' : '내 덱을 눌러 가진 카드를 확인하세요';
-const ENEMY_TIP = () => hard() ? slotKey(slot) + '번 키를 눌러 적 카드를 제거하세요!' : '적 카드를 눌러 제거하세요!';
+const ENEMY_TIP = () => hard() ? slotKey(slot) + ' 키를 눌러 적 카드를 제거하세요!' : '적 카드를 눌러 제거하세요!';
 let step = 0, slot = -1, raf = 0, root = null, spot = null, badge = null;
 let fire = null, target = null; // fire = battle.js의 fireSlot (startTutorial로 받음), target = 멈출 노트 시각(들리는 시각)
 
@@ -170,6 +171,6 @@ export function tutorialKey(e) {
   e.preventDefault();
   if (step === 5 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) toEnemyStep(); // 패 안내는 Enter·Space로도 넘김
   if (step === 1 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) openDeck(); // 덱 열기 (키보드)
-  if (step === 4 && !e.repeat && e.key === slotKey(slot)) removeEnemyCard(); // 적 카드 칸의 숫자키 = 멈춘 노트 시각 그대로 Perfect
+  if (step === 4 && !e.repeat && slotFromEvent(e) === slot) removeEnemyCard(); // 적 카드 칸의 숫자키 = 멈춘 노트 시각 그대로 Perfect
   return true;
 }
