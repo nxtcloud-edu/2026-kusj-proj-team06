@@ -6,6 +6,9 @@ import { timing, firstSerialAfter, noteStepStart, chartOccurrences, doubleStateO
 import { jd, pop, ov, render, buildTrack, setMus, rsHtml, paintTrack } from '../ui/render.js';
 import { irisClose, irisOpen, wait } from '../ui/iris.js';
 import { startTutorial } from '../ui/tutorial.js';
+import { cardUseFx } from '../stage/cardFx.js';
+import { beginStageRec, recordJudge, recordDamage, markWin, resumeRound, finishStage } from './stageRec.js';
+import { showResult, removeResultButton } from '../ui/result.js';
 import { showReward, hideReward } from '../ui/reward.js';
 import { ensureRun, noteJudge, noteStageClear, promptRecord } from '../ui/leaderboard.js';
 
@@ -105,6 +108,8 @@ export function stacks(perf, g) {
 export function play(n, perf, se, g, isAccent) {
   const id = state.hand[state.sel];
   if (!id || id === 'curse') return;
+  cardUseFx(id, state.sel); // 날아가기·내려가기 연출 (보이기만 함, 판정은 이미 끝남)
+  recordJudge(g || (perf ? 'p' : 'g')); // 결과창 판정 기록 (p/g/n/b)
   state.hand[state.sel] = null;
   drum(n, id, perf, se, g, isAccent);
   state.idleBeats = 0;
@@ -159,7 +164,10 @@ export function fireSlot(i, ts) {
     pop('사용할 수 없는 저주 카드입니다');
     return;
   }
-  if (!state.hand[i]) return penaltyMiss('빈 칸 Miss', '빈 칸을 눌렀어요');
+  if (!state.hand[i]) {
+    recordJudge('m'); // 결과창 판정 기록 (빈 칸 Miss)
+    return penaltyMiss('빈 칸 Miss', '빈 칸을 눌렀어요');
+  }
   const t = timing(ts, { jd, addNoise, over, render });
   if (!t) return;
   state.sel = i;
@@ -197,6 +205,7 @@ export function settle() {
   const d = getPreviewDamage();
   const before = state.hp, hit = state.pending > 0;
   if (hit) {
+    recordDamage(d); // 결과창 가한 데미지 기록
     state.hp -= d;
     pop('-' + d);
   }
@@ -468,11 +477,14 @@ export function over() {
   stopPreview(false, uiCallbacks);
   stopStemsAt(state.ctx ? state.ctx.currentTime : 0, 0.15);
   render();
-  ov('<h2>패가 가득 찼습니다</h2><p>' + stageLabel() + ' · ' + S[state.si].n + '에서 패배했어요. 헛박 카드가 11장째 들어갈 자리가 없습니다.</p><button onclick="goTitle()">타이틀로</button>');
-  promptRecord(false);
+  const res = finishStage(true); // 실패 결과 (F등급 · 플레이 경과 시간). 이미 만들었으면 null → 결과창 중복 표시 안 함
+  if (!res) return;
+  showResult(res, resultView(res));
+  if (!state.playMode) promptRecord(false); // 개발 모드: 기록 등록 없이 런 기록만 비움 (기존 동작)
 }
 
 export function win() {
+  markWin(state.si === S.length - 1); // 클리어 시간 확정 (마지막 라운드)
   state.mode = 'muted';
   clearFinTimers();
   stopPreview(false, uiCallbacks);
@@ -506,6 +518,42 @@ export function win() {
   setTimeout(() => { if (state.mode === 'muted') showReward(r, pick); }, 360);
 }
 
+/* 플레이 모드 일반 스테이지 클리어 뒤: 아이리스 전환으로 맵에 돌아간다 (기존 진행) */
+function clearToMap() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { window.toMap(); return; }
+  const an = $('enanim'), box = an && !an.hidden ? an : $('en'), rc = box ? box.getBoundingClientRect() : null;
+  const x = rc && rc.width ? rc.left + rc.width / 2 : innerWidth / 2, y = rc && rc.height ? rc.top + rc.height / 2 : innerHeight / 2;
+  irisClose(x, y, 550).then(() => wait(150)).then(() => { window.toMap(); irisOpen(); });
+}
+
+/* 스테이지 결과창의 문구·버튼. 기존 창들(클리어·패배·기록 저장)의 표시 조건과 동작을 그대로 옮겼다.
+   - 중간 스테이지 클리어(플레이 모드): [맵으로]만
+   - 게임 종료(보스 클리어·패배)의 플레이 모드: [기록 등록](기록 저장 창) · [타이틀로] (+보스 클리어는 [리더보드] 보기).
+     기록 등록 전에는 런 기록(state.run)을 비우지 않고, 저장·저장 안 함으로 창이 끝나면 [기록 등록]을 치워 중복 등록을 막는다
+   - 개발 모드: 같은 결과창에 기존 개발용 버튼([맵으로] · [다시 하기] · 라운드 선택). 기록 등록 버튼은 없음 */
+function resultView(res) {
+  const dev = !state.playMode, boss = CUR.boss;
+  const toTitle = { label: '타이틀로', onClick: () => window.goTitle() };
+  const record = { id: 'rec', label: '🏆 기록 등록', primary: true, keep: true, onClick: () => promptRecord(!res.failed, () => removeResultButton('rec')) };
+  const board = { label: '🏆 리더보드', keep: true, onClick: () => window.openLeaderboard() };
+  const toMapBtn = { label: '맵으로', primary: true, onClick: () => window.toMap() };
+  const again = { label: '다시 하기', onClick: () => newGame() };
+  const rs = '<div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>';
+  if (res.failed) {
+    return {
+      note: stageLabel() + ' · ' + S[state.si].n + '에서 패배했어요. 헛박 카드가 11장째 들어갈 자리가 없습니다.',
+      buttons: dev ? [{ ...toTitle, primary: true }] : [record, toTitle]
+    };
+  }
+  if (!boss) {
+    const note = CUR.name + ' 스테이지의 모든 라운드를 클리어했습니다.';
+    if (!dev) return { note, buttons: [{ label: '맵으로', primary: true, onClick: clearToMap }] };
+    return { note, buttons: [toMapBtn, again], extraHtml: rs };
+  }
+  const note = S[state.si].e + '을(를) 쓰러뜨리고 런을 클리어했습니다.';
+  if (!dev) return { note, buttons: [record, board, toTitle] };
+  return { note, buttons: [toMapBtn, again, board, toTitle], extraHtml: rs };
+}
 export function pick(id) {
   state.discard.push(id);
   state.enemyDown = performance.now();
@@ -519,17 +567,10 @@ export function pick(id) {
         noteStageClear(CUR.node);
         state.MC = CUR.node;
         state.MP = CUR.node;
-        if (state.playMode && !CUR.boss) {
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches) { window.toMap(); return; }
-          const an = $('enanim'), box = an && !an.hidden ? an : $('en'), rc = box ? box.getBoundingClientRect() : null;
-          const x = rc && rc.width ? rc.left + rc.width / 2 : innerWidth / 2, y = rc && rc.height ? rc.top + rc.height / 2 : innerHeight / 2;
-          irisClose(x, y, 550).then(() => wait(150)).then(() => { window.toMap(); irisOpen(); });
-          return;
-        }
-        ov((CUR.boss
-          ? '<h2>☠ 보스 격파! 런 클리어</h2><p>' + S[state.si].e + '을(를) 쓰러뜨리고 런을 클리어했습니다.</p>'
-          : '<h2>스테이지 ' + CUR.no + ' 클리어!</h2><p>' + CUR.name + ' 스테이지의 모든 라운드를 클리어했습니다.</p>') + '<button onclick="toMap()">맵으로</button> <button onclick="newGame()" style="margin-left:8px">다시 하기</button><div class="ovrs"><div class="mut" style="margin-bottom:6px">또는 라운드 선택</div>' + rsHtml() + '</div>' + (CUR.boss ? '<div style="margin-top:8px"><button onclick="openLeaderboard()">🏆 리더보드</button></div>' : ''));
-        if (CUR.boss) promptRecord(true);
+        const res = finishStage(false); // 스테이지 결과 (등급 · 점수 · 클리어 시간). 이미 만들었으면 null → 결과창 중복 표시 안 함
+        if (!res) return;
+        showResult(res, resultView(res));
+        if (!state.playMode && CUR.boss) promptRecord(true); // 개발 모드: 기록 등록 없이 런 기록만 비움 (기존 동작)
         return;
       }
       state.si++;
@@ -546,6 +587,7 @@ export function pick(id) {
 }
 
 export function startBattle() {
+  resumeRound(); // 보상·피날레로 기다린 시간은 클리어 시간에서 뺀다
   stopLoopPreview();
   hideReward();
   ensureRun();
@@ -642,6 +684,7 @@ export function playerStartBeat(r) {
 
 export function newGame(i = 0, resetRun = false) {
   state.si = i;
+  beginStageRec(i === 0); // 스테이지 처음부터면 새 기록, 개발용 라운드 선택은 이어서
   if (i > 0) state.seen = true;
   else if (!(S[0] && S[0].pc)) state.seen = false;
 

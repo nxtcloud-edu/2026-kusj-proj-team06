@@ -4,7 +4,7 @@
    카드 내용(이름·설명·속성·그림·빛 색)은 config.js의 C[id] (n, t, a, ic, glow)와 ATTR을 쓴다.
    같은 카드·크기는 한 번 그려 캐시한다 */
 import { C, ATTR } from '../config.js';
-import { pf, pbox, pxText, measure } from './pixel.js';
+import { pf, pbox, pxText, measure, wrapText } from './pixel.js';
 
 const rgb = c => 'rgb(' + c.map(Math.round).join(',') + ')';
 const hh = (a, b) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -121,7 +121,8 @@ export function cardSprite(id, w, h, opt = {}) {
   // 아래: 속성 + 이름 + 설명 (시안 18,176 / 224×170)
   const bx = ix, by = S(176), bw = iw, bh = h - by - S(18);
   pbox(g, bx, by, bw, bh, 'rgba(0,0,0,.35)', LN, n3);
-  const fsA = Math.max(9, S(14)), box = Math.max(14, S(22)), gap = Math.max(4, S(8)), ay = by + Math.max(4, S(8));
+  // 가독성: 속성 아이콘·글자 1.3배 (이미지 영역은 그대로)
+  const fsA = Math.round(Math.max(9, S(14)) * 1.3), box = Math.round(Math.max(14, S(22)) * 1.3), gap = Math.max(4, S(8)), ay = by + Math.max(3, S(6));
   const showLabel = s >= 0.55, lw = showLabel ? Math.ceil(measure('속성:', fsA, 1)) : 0;
   const attrs = (d.a || []).slice(0, 2), tot = lw + (showLabel ? gap : 0) + 2 * box + gap;
   let x0 = Math.round((w - tot) / 2);
@@ -137,16 +138,27 @@ export function cardSprite(id, w, h, opt = {}) {
     }
   }
   const tx = bx + Math.max(6, S(12)), tw = bw - 2 * Math.max(6, S(12));
-  let ty = ay + box + Math.max(4, S(8));
+  let ty = ay + box + Math.max(3, S(6));
   pf(g, LN, tx, ty, tw, 2);
-  ty += Math.max(4, S(8));
-  const fsN = Math.max(10, S(16)), fsT = Math.max(9, S(13)), lhT = Math.max(11, S(18));
+  const gp = Math.max(3, S(6)), gN = Math.max(2, S(4)), gD = Math.max(3, S(7));
+  ty += 2 + gp;
+  // 이름 1.5배, 설명 1.6배가 목표. 카드 크기가 고정이라 넘치면 배율(m)을 단계적으로 낮춰 잘림·겹침이 없는 가장 큰 크기를 고른다
+  const baseN = Math.max(10, S(16)), baseT = Math.max(9, S(13)), bottom = by + bh - gp;
+  const sizes = m => { const fsN = Math.round(baseN * (1 + 0.5 * m)), fsT = Math.round(baseT * (1 + 0.6 * m)); return { fsN, fsT, lhT: Math.round(fsT * 1.3) }; };
+  const wrapN = (str, fs) => wrapText(s => measure(s, fs, 0), str, tw, true).length; // pxText와 같은 단어 단위 줄바꿈으로 줄 수 계산
+  let m = 1, z = sizes(m);
+  for (; m >= 0; m = Math.round((m - 0.05) * 100) / 100) {
+    z = sizes(m);
+    if (measure(d.n, z.fsN, 1) <= tw && ty + z.fsN + gN + 2 + gD + wrapN(d.t, z.fsT) * z.lhT <= bottom) break;
+  }
+  if (m < 0) z = sizes(0); // 원래 크기로도 안 맞으면 기존 방식(줄 수 제한 + …)
+  const { fsN, fsT, lhT } = z;
   pxText(g, d.n, tx, ty, fsN, ink, { bold: 1, w: tw, smooth: 1 });
-  ty += fsN + Math.max(3, S(6));
+  ty += fsN + gN;
   pf(g, E, tx, ty, Math.min(tw, Math.ceil(measure(d.n, fsN, 1)) + 4), 2); // 이름 밑줄
-  ty += Math.max(4, S(10));
-  const lines = Math.max(1, Math.floor((by + bh - Math.max(4, S(8)) - ty) / lhT));
-  pxText(g, d.t, tx, ty, fsT, '#f0d8d0', { w: tw, lines, lh: lhT, smooth: 1 });
+  ty += 2 + gD;
+  const lines = Math.max(1, Math.floor((bottom - ty) / lhT));
+  pxText(g, d.t, tx, ty, fsT, '#f0d8d0', { w: tw, lines, lh: lhT, smooth: 1, words: 1 });
   if (cache.size > 120) cache.clear();
   cache.set(key, cv);
   return cv;

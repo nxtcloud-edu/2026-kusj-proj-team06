@@ -13,14 +13,15 @@ import { hT } from '../audio/engine.js';
 import { chartOccurrences } from '../game/timing.js';
 import { isDeckOpen, openDeck } from './deck.js';
 import { render, pop } from './render.js';
+import { slotKeyName, slotFromEvent } from '../keys.js';
 
 // 0 = 꺼짐, 1 = 덱 버튼 스포트라이트, 2 = 덱 창 열림(덮개 숨김), 5 = 패 안내(멈춘 채), 3 = 전투 진행하며 첫 적 카드 기다림, 4 = 적 카드 스포트라이트
-const HAND_TIP = '박자에 눌러 카드를 사용하세요. 패에 카드 10장이 넘으면 게임 오버입니다.';
+const HAND_TIP = '박자에 맞춰 키를 눌러 카드를 사용하세요. 패가 가득 차면 게임 오버입니다.';
 // 사나이 클럽(키보드만): 덱은 Enter, 적 카드는 그 칸의 숫자키로 진행
 const hard = () => state.playMode === 'hardcore';
-const slotKey = i => String((i + 1) % 10);
+const slotKey = i => slotKeyName(i); // 설정에서 지정한 키 이름 (기본: 그 칸의 숫자)
 const DECK_TIP = () => hard() ? 'Enter를 눌러 내 덱을 확인하세요' : '내 덱을 눌러 가진 카드를 확인하세요';
-const ENEMY_TIP = () => hard() ? slotKey(slot) + '번 키를 눌러 적 카드를 제거하세요!' : '적 카드를 눌러 제거하세요!';
+const ENEMY_TIP = () => hard() ? slotKey(slot) + ' 키를 눌러 적 카드를 제거하세요!' : '적 카드를 눌러 제거하세요!';
 let step = 0, slot = -1, raf = 0, root = null, spot = null, badge = null;
 let fire = null, target = null; // fire = battle.js의 fireSlot (startTutorial로 받음), target = 멈출 노트 시각(들리는 시각)
 
@@ -37,6 +38,9 @@ function nextNoteAfter(t) {
 
 export const isTutorialDone = () => !!state.isTutorialDone; // 메모리에만 (게임을 다시 켜면 초기화)
 export const tutorialActive = () => step > 0;
+/* 일시정지(ui/pause.js)를 막아야 하는 단계: 튜토리얼이 스스로 전투를 멈춰 둔 단계(1·2·4·5)만.
+   3단계(적 카드를 기다리며 전투가 평소처럼 진행)는 일반 전투와 같으므로 일시정지할 수 있다 */
+export const tutorialBlocksPause = () => step > 0 && step !== 3;
 window.resetTutorial = () => { state.isTutorialDone = false; };
 
 /* 전투 일시정지/재개. state.tutPause가 켜져 있으면 효과음(sfx.js)·ensureAudio가 컨텍스트를 다시 켜지 않는다 */
@@ -77,15 +81,19 @@ function place(el, text, where) {
   spot.style.height = (r.height + 2 * pad) + 'px';
   if (badge.textContent !== text) badge.textContent = text;
   const s = badge.style;
+  // 글자가 커졌으므로 배지는 줄바꿈하고, 대상 옆 남은 폭 / 화면 폭 안에서만 자란다
+  s.maxWidth = where === 'left' ? Math.max(160, r.left - pad - 14 - 8) + 'px' : (innerWidth - 16) + 'px';
   if (where === 'left') {
     s.left = 'auto';
     s.right = (innerWidth - r.left + pad + 14) + 'px';
-    s.top = (r.top + r.height / 2) + 'px';
+    const hh = badge.offsetHeight;
+    s.top = Math.max(8 + hh / 2, Math.min(innerHeight - 8 - hh / 2, r.top + r.height / 2)) + 'px';
     s.transform = 'translateY(-50%)';
   } else {
-    const up = r.top - pad - 14 > 48;
+    const hh = badge.offsetHeight, ww = badge.offsetWidth;
+    const up = r.top - pad - 14 - hh > 8;
     s.right = 'auto';
-    s.left = Math.max(8, Math.min(innerWidth - 8, r.left + r.width / 2)) + 'px';
+    s.left = Math.max(8 + ww / 2, Math.min(innerWidth - 8 - ww / 2, r.left + r.width / 2)) + 'px';
     s.top = (up ? r.top - pad - 14 : r.bottom + pad + 14) + 'px';
     s.transform = up ? 'translate(-50%,-100%)' : 'translate(-50%,0)';
   }
@@ -166,6 +174,6 @@ export function tutorialKey(e) {
   e.preventDefault();
   if (step === 5 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) toEnemyStep(); // 패 안내는 Enter·Space로도 넘김
   if (step === 1 && !e.repeat && (e.key === 'Enter' || e.code === 'Space')) openDeck(); // 덱 열기 (키보드)
-  if (step === 4 && !e.repeat && e.key === slotKey(slot)) removeEnemyCard(); // 적 카드 칸의 숫자키 = 멈춘 노트 시각 그대로 Perfect
+  if (step === 4 && !e.repeat && slotFromEvent(e) === slot) removeEnemyCard(); // 적 카드 칸의 숫자키 = 멈춘 노트 시각 그대로 Perfect
   return true;
 }

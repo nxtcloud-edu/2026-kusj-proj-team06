@@ -558,14 +558,14 @@ html,body{background:#000}
 #tut.on .tut-spot{display:block}
 #tut.on.click .tut-spot{pointer-events:auto;cursor:pointer}
 @keyframes tutPulse{0%,100%{outline-color:#ffd43b;outline-offset:0}50%{outline-color:#fff;outline-offset:5px}}
-#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:15px;line-height:1.3;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
+#tut .tut-badge{position:fixed;display:none;padding:6px 12px;border-radius:8px;background:#ffd43b;color:#1d1b3a;font-weight:800;font-size:22.5px;line-height:1.35;width:max-content;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.55);pointer-events:none}
 #tut.on .tut-badge{display:block}
-#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:3px 10px;font-size:12px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
+#tutskip{position:fixed;top:calc(max(10px,env(safe-area-inset-top,0px)) + 82px);right:max(10px,env(safe-area-inset-right,0px));padding:4px 13px;font-size:15.6px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:6px;cursor:pointer}
 body.tut-1 #deckbtn{z-index:45;box-shadow:0 0 0 3px #ffd43b,0 0 16px #ffd43b}
 /* 튜토리얼 패 안내(#tut.tip): 배지 아래에 넘기는 방법을 작게. 긴 문장은 화면 폭을 넘으면 줄바꿈 */
-#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box}
+#tut .tut-badge{max-width:calc(100vw - 16px);box-sizing:border-box;padding:8px 14px}
 #tut.tip .tut-badge{white-space:normal;text-align:center}
-#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:2px;font-size:12px;font-weight:600;opacity:.7}
+#tut.tip .tut-badge::after{content:"패를 누르면 계속 (Enter)";display:block;margin-top:3px;font-size:15.6px;font-weight:600;opacity:.7}
 /* 튜토리얼: 적 카드를 기다리며 전투가 진행되는 동안(#tut.wait)은 클릭을 막지 않는다 (건너뛰기 버튼만 받음) */
 #tut.wait{pointer-events:none}
 #tut.wait #tutskip{pointer-events:auto}
@@ -667,8 +667,77 @@ body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
 #modesel .ms-btn{flex:1 1 260px;max-width:330px;display:flex;flex-direction:column;gap:8px;align-items:center;padding:22px 16px;border:4px solid #000;border-radius:0;color:#fff;cursor:pointer;box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 6px 0 #000;transition:transform .1s,filter .1s}
 #modesel .ms-btn b{font-size:clamp(18px,3vh,24px)}
 #modesel .ms-btn span{font-size:14px;opacity:.9}
+#modesel .ms-btn .ms-ctl{font-size:16px;font-weight:800;opacity:1;padding:3px 10px;background:rgba(0,0,0,.35);border-radius:4px}
 #modesel .ms-casual{background:linear-gradient(#3fa36b,#23704a)}
 #modesel .ms-hardcore{background:linear-gradient(#c0392b,#7a1d14)}
 #modesel .ms-btn.sel,#modesel .ms-btn:hover{transform:translateY(-4px);filter:brightness(1.15);outline:3px solid #ffd27a;outline-offset:3px}
 #modesel .ms-btn:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
 #modesel .ms-back{padding:6px 14px;font-size:14px;font-weight:700;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;cursor:pointer}
+
+/* ===== ESC 일시정지 메뉴 (js/ui/pause.js) =====
+   body.paused 동안 메뉴 밖 DOM 애니메이션을 멈춘다 (캔버스 그림은 loop가 그리기를 건너뛰어 멈춤) */
+body.paused :not(#pausemenu):not(#pausemenu *){animation-play-state:paused!important}
+#pausemenu{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.78);color:#fff}
+#pausemenu.show{display:flex}
+#pausemenu.count{background:rgba(0,0,0,.55)}
+#pausemenu .pm-box{width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
+#pausemenu.count .pm-box{display:none}
+#pausemenu .pm-view{display:none;flex-direction:column;gap:12px;align-items:stretch}
+#pausemenu .pm-view.on{display:flex}
+#pausemenu h2{margin:0 0 6px;text-align:center;font-size:clamp(22px,4vh,34px);font-weight:900;text-shadow:0 2px 0 #000}
+#pausemenu .pm-btn{padding:14px 16px;font-size:18px;font-weight:800;color:#fff;cursor:pointer;border:4px solid #000;border-radius:0;background:linear-gradient(#4a4a5e,#2a2a3a);box-shadow:inset 0 0 0 3px rgba(255,255,255,.25)}
+#pausemenu .pm-btn:hover,#pausemenu .pm-btn:focus-visible{filter:brightness(1.2);outline:3px solid #ffd27a;outline-offset:3px}
+#pausemenu .pm-row{display:grid;grid-template-columns:90px 1fr 56px;gap:10px;align-items:center;font-size:16px;font-weight:700}
+#pausemenu .pm-row input{width:100%;accent-color:#ffd27a}
+#pausemenu .pm-row output{text-align:right}
+#pausemenu .pm-keys{list-style:none;margin:0;padding:0 4px 0 0;display:flex;flex-direction:column;gap:6px;max-height:min(44vh,360px);overflow-y:auto}
+#pausemenu .pm-keys li{display:grid;grid-template-columns:1fr minmax(64px,auto) 72px;gap:10px;align-items:center;font-size:15px}
+#pausemenu .pm-keys li.cap kbd{border-color:#ffd27a;color:#ffd27a}
+#pausemenu .pm-keys kbd{min-width:48px;text-align:center;padding:2px 8px;border:2px solid #fff;border-radius:4px;font:inherit;font-weight:800}
+#pausemenu .pm-keys button{padding:4px 10px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;border:2px solid #000;background:linear-gradient(#4a4a5e,#2a2a3a)}
+#pausemenu .pm-keys button:hover,#pausemenu .pm-keys button:focus-visible{filter:brightness(1.2);outline:2px solid #ffd27a;outline-offset:2px}
+#pausemenu .pm-btn:disabled{opacity:.45;cursor:default;filter:none}
+#pausemenu .pm-note{margin:0;font-size:13px;opacity:.8;text-align:center;min-height:2.6em}
+#pausemenu .pm-count{display:none;font-size:clamp(96px,26vh,220px);font-weight:900;text-shadow:0 4px 0 #000,0 0 24px rgba(255,210,122,.7);color:#ffd27a}
+#pausemenu.count .pm-count{display:block}
+#pausemenu .pm-count.pop{animation:pmPop .9s ease-out}
+@keyframes pmPop{0%{transform:scale(1.6);opacity:0}25%{opacity:1}100%{transform:scale(1);opacity:.9}}
+/* ===== 스테이지 결과창 (js/ui/result.js): 클리어·실패 때 뜨는 등급·판정·점수·시간 창. #ov(z 30) 위, 리더보드 창(z 55) 아래 ===== */
+#resov{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#resov.show{display:flex}
+#resov .rr-box{--gc:#ffd27a;width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px 22px 20px;border:3px solid var(--gc);border-radius:10px;background:#14121f;color:#f3f0ff;box-shadow:0 10px 40px rgba(0,0,0,.6);text-align:center}
+#resov .rr-grade{display:block;margin:0 auto 6px;height:clamp(84px,17vh,126px);width:auto;max-width:100%;image-rendering:pixelated}
+#resov .rr-grade.ss{animation:rrRainbow 3.2s linear infinite}
+@keyframes rrRainbow{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#resov .rr-grade.ss{animation:none}}
+#resov h2{margin:0 0 12px;font-size:20px;color:#fff;letter-spacing:.02em}
+#resov .rr-judge{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:15px}
+#resov .rr-judge th,#resov .rr-judge td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+#resov .rr-judge thead th{color:#ffd27a;font-size:12px;border-bottom:2px solid #ffd27a}
+#resov .rr-judge tbody th{text-align:left;font-weight:800}
+#resov .rr-judge td{text-align:right;font-variant-numeric:tabular-nums}
+#resov .rr-p th{color:#ff7ac8}#resov .rr-g th{color:#6ee08a}#resov .rr-n th{color:#5fd6d6}#resov .rr-b th{color:#b58cff}#resov .rr-m th{color:#ff9a4a}
+#resov .rr-pgn{margin:0 0 12px;font-size:12px;color:#c9c4e0}
+#resov .rr-calc{margin:0 0 6px;font-size:15px}
+#resov .rr-calc strong{display:inline-block;margin-left:4px;font-size:22px;color:#ffd27a}
+#resov .rr-time{margin:0 0 6px;font-size:16px}
+#resov .rr-sum{margin:10px 0 14px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;color:#c9c4e0}
+#resov .rr-btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#resov .rr-btns button{padding:10px 20px;font-size:16px;font-weight:800;color:#fff;cursor:pointer;border:3px solid #000;border-radius:0;background:linear-gradient(#4a4a5e,#2a2a3a);box-shadow:inset 0 0 0 2px rgba(255,255,255,.22)}
+#resov .rr-btns button.main{background:linear-gradient(#b3101f,#7a0b16)}
+#resov .rr-btns button:hover,#resov .rr-btns button:focus-visible{filter:brightness(1.2);outline:3px solid #ffd27a;outline-offset:2px}
+#resov .rr-note{margin:-4px 0 12px;font-size:13px;color:#c9c4e0;line-height:1.4}
+#resov .rr-extra{margin:0 0 14px}
+#resov .rr-extra .mut{font-size:12px;color:#c9c4e0}
+#resov .rr-extra .rs button{padding:6px 10px;font-size:13px;margin:2px}
+#lbov .lb-box{width:min(760px,100%)}
+#lbov .lb-tbl th[colspan]{border-bottom:1px solid rgba(255,210,122,.45)}
+#lbov .lb-tbl .lb-sub th{padding:3px 8px;font-size:11px}
+#lbov .lb-tbl td.gr{padding:3px 6px;min-width:34px}
+#lbov .lb-tbl td.tm{font-weight:700}
+#lbov .lb-gr{display:inline-block;height:24px;width:auto;vertical-align:middle;image-rendering:pixelated}
+#lbov .lb-stg{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 12px;flex-wrap:wrap}
+#lbov .lb-stg>span{width:100%;text-align:center;color:#b9b4d8;font-size:13px}
+#lbov .lb-stg>div{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px;font-size:16px}
+#lbov .lb-stg i{font-style:normal;font-size:12px;color:#ffd27a}
+#lbov .lb-stg .lb-gr{height:30px}
