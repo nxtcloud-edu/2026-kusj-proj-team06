@@ -8,9 +8,12 @@
 import { state } from '../state.js';
 import { isDeckOpen } from './deck.js';
 import { tutorialActive } from './tutorial.js';
+import { saveSettings } from '../settings.js';
+import { refreshTitleBgmVolume } from '../audio/titleAudio.js';
 
 const $ = id => document.getElementById(id);
 let el = null, view = 'main', counting = false, cdTimer = 0, pausedAt = 0;
+let standalone = false, onSettingsClose = null; // 메인 화면에서 연 설정창 (일시정지와 무관, 같은 화면·같은 값을 재사용)
 
 export const isPaused = () => !!state.paused;
 
@@ -34,6 +37,11 @@ function ensure() {
         '<button type="button" class="pm-btn" id="pm-vol">볼륨 설정</button>' +
         '<button type="button" class="pm-btn" id="pm-keys">키 바인딩</button>' +
       '</div>' +
+      '<div class="pm-view" data-v="set"><h2>설정</h2>' +
+        '<button type="button" class="pm-btn" id="pm-s-vol">볼륨 설정</button>' +
+        '<button type="button" class="pm-btn" id="pm-s-keys">키 바인딩</button>' +
+        '<button type="button" class="pm-btn" id="pm-s-close">닫기 (Esc)</button>' +
+      '</div>' +
       '<div class="pm-view" data-v="vol"><h2>볼륨 설정</h2>' +
         '<label class="pm-row"><span>전체 음량</span><input type="range" id="pm-master" min="0" max="100" step="1"><output id="pm-master-v"></output></label>' +
         '<label class="pm-row"><span>효과음</span><input type="range" id="pm-sfx" min="0" max="150" step="1"><output id="pm-sfx-v"></output></label>' +
@@ -50,10 +58,15 @@ function ensure() {
   $('pm-resume').onclick = startCountdown;
   $('pm-vol').onclick = () => setView('vol');
   $('pm-keys').onclick = () => setView('keys');
-  el.querySelectorAll('.pm-back').forEach(b => { b.onclick = () => setView('main'); });
+  $('pm-s-vol').onclick = () => setView('vol');
+  $('pm-s-keys').onclick = () => setView('keys');
+  $('pm-s-close').onclick = closeSettings;
+  el.querySelectorAll('.pm-back').forEach(b => { b.onclick = () => setView(home()); });
   $('pm-master').oninput = e => setMaster(+e.target.value);
   $('pm-sfx').oninput = e => setSfx(+e.target.value);
 }
+
+const home = () => (standalone ? 'set' : 'main');
 
 function setView(v) {
   view = v;
@@ -63,7 +76,7 @@ function setView(v) {
     $('pm-sfx').value = Math.round(state.sfxGainVal * 100);
     showVol();
   }
-  const f = v === 'main' ? $('pm-resume') : v === 'vol' ? $('pm-master') : el.querySelector('[data-v="keys"] .pm-back');
+  const f = v === 'main' ? $('pm-resume') : v === 'set' ? $('pm-s-vol') : v === 'vol' ? $('pm-master') : el.querySelector('[data-v="keys"] .pm-back');
   if (f) f.focus();
 }
 
@@ -81,6 +94,8 @@ function setGain(node, v) {
 function setMaster(p) {
   state.masterVol = Math.max(0, Math.min(1, p / 100));
   if (!state.muted) setGain(state.MG, state.masterVol);
+  refreshTitleBgmVolume(); // 메인 화면 BGM(<audio>)에도 즉시 반영
+  saveSettings();
   showVol();
 }
 function setSfx(p) {
@@ -89,11 +104,46 @@ function setSfx(p) {
   const s = $('sfxvol'), n = $('sfxvolv'); // 개발자 도구 슬라이더도 같이 맞춘다
   if (s) s.value = Math.round(p);
   if (n && document.activeElement !== n) n.value = Math.round(p);
+  saveSettings();
   showVol();
 }
 
+/* 메인 화면 설정창: 볼륨·키 바인딩 화면은 일시정지 메뉴와 같은 것을 쓰고, 닫으면 onClose로 메인 화면에 돌아간다 */
+export function openSettings(onClose) {
+  ensure();
+  if (el.classList.contains('show')) return;
+  standalone = true;
+  onSettingsClose = onClose || null;
+  counting = false;
+  el.classList.remove('count');
+  el.classList.add('show');
+  setView('set');
+}
+
+function closeSettings() {
+  if (!standalone) return;
+  standalone = false;
+  el.classList.remove('show');
+  const cb = onSettingsClose;
+  onSettingsClose = null;
+  if (cb) cb();
+}
+
+/* 메인 화면 설정창의 키 입력 (main.js keydown 맨 앞). Esc = 한 단계 뒤로, 맨 위에서는 닫기 */
+export function settingsKey(e) {
+  if (!standalone) return false;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (!e.repeat) { if (view === 'set') closeSettings(); else setView('set'); }
+    return true;
+  }
+  const nav = el.contains(e.target) && (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.startsWith('Arrow'));
+  if (!nav) e.preventDefault();
+  return true;
+}
+
 export function openPause() {
-  if (state.mode !== 'battle' || !state.trk) return;
+  if (standalone || state.mode !== 'battle' || !state.trk) return;
   ensure();
   if (state.paused && el.classList.contains('show')) return; // 이미 메뉴가 떠 있음
   state.paused = true;

@@ -14,7 +14,8 @@ import { drawPxUI } from './stage/pxui.js';
 import { enemyAnimFrame } from './stage/enemyAnim.js';
 import { initTitle, titleKey, runIntro, stopTitleBgm } from './ui/title.js';
 import { tutorialKey } from './ui/tutorial.js';
-import { pauseKey } from './ui/pause.js';
+import { pauseKey, openSettings, settingsKey } from './ui/pause.js';
+import { loadSettings, saveSettings } from './settings.js';
 import { rewardKey } from './ui/reward.js';
 import { leaderboardKey, openLeaderboard } from './ui/leaderboard.js';
 import { openModeSelect, modeKey, applyPlayMode } from './ui/modeSelect.js';
@@ -301,6 +302,7 @@ function setSfxVol(v) {
   $('sfxvol').value = v;
   if (document.activeElement !== $('sfxvolv')) $('sfxvolv').value = v;
   if (state.DB && state.ctx) state.DB.gain.setTargetAtTime(state.sfxGainVal, state.ctx.currentTime, 0.01);
+  saveSettings();
   setMus(state.mlvl);
 }
 
@@ -339,6 +341,8 @@ window.clearRoundChart = clearRoundChart;
 window.previewFinale = r => previewFinale(r, ensureAudio);
 
 /* UI 및 이벤트 초기화 */
+loadSettings(); // 저장된 볼륨 복원 (오디오 컨텍스트가 만들어질 때 이 값으로 시작)
+$('sfxvol').value = $('sfxvolv').value = Math.round(state.sfxGainVal * 100);
 buildTrack();
 buildStemUI(ensureAudio);
 initDeckUI();
@@ -393,6 +397,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === 'Escape') t.blur();
     return;
   }
+  if (settingsKey(e)) return; // 메인 화면 설정창
   if (modeKey(e)) return; // 타이틀 [플레이] 모드 선택 창
   if (leaderboardKey(e)) return; // 리더보드·기록 저장 창: Esc로 닫고 다른 키는 막음 (닉네임 칸 입력은 위에서 통과)
   if (titleKey(e)) return; // 타이틀: ↑↓로 버튼 이동
@@ -460,6 +465,10 @@ $('tplay').onclick = e => {
     $('title').classList.add('hide');
     showMap();
   });
+};
+$('tset').onclick = e => {
+  e.currentTarget.blur();
+  openSettings(() => $('tset').focus()); // 닫으면 메인 화면(타이틀)으로 복귀
 };
 $('tlb').onclick = e => {
   e.currentTarget.blur();
