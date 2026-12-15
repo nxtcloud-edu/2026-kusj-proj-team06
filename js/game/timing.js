@@ -2,6 +2,7 @@ import { $, JW } from '../config.js';
 import { state, getActiveChart, noteCycle } from '../state.js';
 import { missTick } from '../audio/sfx.js';
 import { evT } from '../audio/engine.js';
+import { recordJudge } from './stageRec.js';
 
 /* ===== 채보 노트의 실제 시각 =====
    루프 회차 c, 노트 j의 오디오 시각 = base + c × L + relSec (base = 전투 시작 + 루프 시작 − 재생 시작 위치) */
@@ -162,6 +163,7 @@ export function timing(ts, callbacks) {
       state.combo = 0;
       state.sg = 0;
       state.sp = 0;
+      recordJudge('m'); // 결과창 판정 기록 (판정 로직은 그대로)
       missTick();
       jd('Miss', 'x');
       if (!addNoise()) {
@@ -197,6 +199,7 @@ export function timing(ts, callbacks) {
     state.combo = 0;
     state.sg = 0;
     state.sp = 0;
+    recordJudge('m'); // 결과창 판정 기록 (판정 로직은 그대로)
     missTick();
     jd('Miss', 'x');
     if (!addNoise()) {
