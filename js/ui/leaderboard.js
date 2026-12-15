@@ -126,10 +126,15 @@ export function closeLeaderboard() {
   }
 }
 
-export function promptRecord(allClear) {
-  if (!state.run) return;
-  if (!state.playMode) {
+/* 기록 저장 창. onDone(저장했는가)는 저장·저장 안 함으로 창이 끝났을 때 한 번 불린다 (결과창이 [기록 등록] 버튼을 치우는 데 씀) */
+export function promptRecord(allClear, onDone) {
+  if (!state.run) {
+    if (onDone) onDone(false);
+    return;
+  }
+  if (!state.playMode) { // 개발 모드: 기록 등록·갱신 불가 (런 기록만 비움)
     state.run = null;
+    if (onDone) onDone(false);
     return;
   }
   const e = snapshot(allClear);
@@ -164,12 +169,14 @@ export function promptRecord(allClear) {
     all.push(e);
     saveAll(all);
     state.run = null;
+    if (onDone) onDone(true);
     openLeaderboard(e.id);
   };
 
   modal.querySelector('#lbsave').onclick = save;
   modal.querySelector('#lbskip').onclick = () => {
     state.run = null;
+    if (onDone) onDone(false);
     closeLeaderboard();
   };
   inp.addEventListener('keydown', ev => {

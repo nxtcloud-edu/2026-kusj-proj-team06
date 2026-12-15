@@ -672,3 +672,32 @@ body.mode-hardcore #tut.tip .tut-badge::after{content:"Enter를 눌러 계속"}
 #modesel .ms-btn.sel,#modesel .ms-btn:hover{transform:translateY(-4px);filter:brightness(1.15);outline:3px solid #ffd27a;outline-offset:3px}
 #modesel .ms-btn:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
 #modesel .ms-back{padding:6px 14px;font-size:14px;font-weight:700;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;cursor:pointer}
+
+/* ===== 스테이지 결과창 (js/ui/result.js): 클리어·실패 때 뜨는 등급·판정·점수·시간 창. #ov(z 30) 위, 리더보드 창(z 55) 아래 ===== */
+#resov{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+#resov.show{display:flex}
+#resov .rr-box{--gc:#ffd27a;width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px 22px 20px;border:3px solid var(--gc);border-radius:10px;background:#14121f;color:#f3f0ff;box-shadow:0 10px 40px rgba(0,0,0,.6);text-align:center}
+#resov .rr-grade{display:block;margin:0 auto 6px;height:clamp(84px,17vh,126px);width:auto;max-width:100%;image-rendering:pixelated}
+#resov .rr-grade.ss{animation:rrRainbow 3.2s linear infinite}
+@keyframes rrRainbow{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#resov .rr-grade.ss{animation:none}}
+#resov h2{margin:0 0 12px;font-size:20px;color:#fff;letter-spacing:.02em}
+#resov .rr-judge{width:100%;border-collapse:collapse;margin:0 0 6px;font-size:15px}
+#resov .rr-judge th,#resov .rr-judge td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+#resov .rr-judge thead th{color:#ffd27a;font-size:12px;border-bottom:2px solid #ffd27a}
+#resov .rr-judge tbody th{text-align:left;font-weight:800}
+#resov .rr-judge td{text-align:right;font-variant-numeric:tabular-nums}
+#resov .rr-p th{color:#ff7ac8}#resov .rr-g th{color:#6ee08a}#resov .rr-n th{color:#5fd6d6}#resov .rr-b th{color:#b58cff}#resov .rr-m th{color:#ff9a4a}
+#resov .rr-pgn{margin:0 0 12px;font-size:12px;color:#c9c4e0}
+#resov .rr-calc{margin:0 0 6px;font-size:15px}
+#resov .rr-calc strong{display:inline-block;margin-left:4px;font-size:22px;color:#ffd27a}
+#resov .rr-time{margin:0 0 6px;font-size:16px}
+#resov .rr-sum{margin:10px 0 14px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;color:#c9c4e0}
+#resov .rr-btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#resov .rr-btns button{padding:10px 20px;font-size:16px;font-weight:800;color:#fff;cursor:pointer;border:3px solid #000;border-radius:0;background:linear-gradient(#4a4a5e,#2a2a3a);box-shadow:inset 0 0 0 2px rgba(255,255,255,.22)}
+#resov .rr-btns button.main{background:linear-gradient(#b3101f,#7a0b16)}
+#resov .rr-btns button:hover,#resov .rr-btns button:focus-visible{filter:brightness(1.2);outline:3px solid #ffd27a;outline-offset:2px}
+#resov .rr-note{margin:-4px 0 12px;font-size:13px;color:#c9c4e0;line-height:1.4}
+#resov .rr-extra{margin:0 0 14px}
+#resov .rr-extra .mut{font-size:12px;color:#c9c4e0}
+#resov .rr-extra .rs button{padding:6px 10px;font-size:13px;margin:2px}

@@ -9,6 +9,7 @@ import { jd, pop, ov, setMus, rsHtml, render, buildTrack, drawChartWindow, drawM
 import { buildStemUI, clearRoundChart, previewFinale, loadPresetAudio, savePanel, restorePanel } from './ui/stemPanel.js';
 import { initDeckUI, isDeckOpen, closeDeck } from './ui/deck.js';
 import { initDevPanel } from './ui/devPanel.js';
+import { resultKey } from './ui/result.js';
 import { setRoomTheme, roomFrame } from './stage/room.js';
 import { drawPxUI } from './stage/pxui.js';
 import { enemyAnimFrame } from './stage/enemyAnim.js';
@@ -393,6 +394,7 @@ addEventListener('keydown', e => {
   }
   if (modeKey(e)) return; // 타이틀 [플레이] 모드 선택 창
   if (leaderboardKey(e)) return; // 리더보드·기록 저장 창: Esc로 닫고 다른 키는 막음 (닉네임 칸 입력은 위에서 통과)
+  if (resultKey(e)) return; // 스테이지 결과창: Enter·Space = 주 버튼, Esc = 닫기 (리더보드 창이 위에 있으면 그쪽이 먼저)
   if (titleKey(e)) return; // 타이틀: ↑↓로 버튼 이동
   if (rewardKey(e)) return; // 보상 카드 화면: 1~3으로 고르고 다른 키는 막음
   if (tutorialKey(e)) return; // 튜토리얼 중: 키 입력 막음 (덱 창 Esc만 통과)
